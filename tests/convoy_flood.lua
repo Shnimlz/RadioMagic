@@ -296,14 +296,18 @@ print(string.format("[6] Distributed 50-bot burst (500 cmds): starts=%d stops=%d
 if not baseline then
     assert(sentByCmd.start < 250, "global circuit breaker did not cap distributed burst: " .. sentByCmd.start)
 end
--- Recovery after cooldown
+-- Recovery after cooldown & remote vehicle bucket isolation
 clock = clock + 10000
 hooks.OnTick()
 resetCounters()
+for i = 1, 20 do
+    cmd("start", attacker, { vehicle = 2001, track = RadioMagicTracks[1], token = 89000 + i, fm = true })
+end
+resetCounters()
 cmd("start", legitDrivers[1], { vehicle = 2001, track = RadioMagicTracks[1], token = 90001, fm = true })
-print(string.format("[6b] Post-burst recovery: legit_start=%d", sentByCmd.start))
+print(string.format("[6b] Post-burst recovery + vehicle bucket isolation: legit_start=%d", sentByCmd.start))
 if not baseline then
-    assert(sentByCmd.start == 1, "legit convoy did not recover after burst")
+    assert(sentByCmd.start == 1, "legit convoy blocked or starved by remote attacker: " .. sentByCmd.start)
 end
 cmd("stop", legitDrivers[1], { vehicle = 2001, token = 90001 })
 

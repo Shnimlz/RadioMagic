@@ -95,6 +95,23 @@ local function vehicleBucket(vid, now)
     return vs
 end
 
+local function hasCarPermit(p, id, fm, now)
+    local car = getVehicleById(id)
+    if not car then return false end
+    local entry = active[id]
+    if entry and entry.player ~= p then return false end
+    if p:getVehicle() == car then
+        if fm and not entry and not continuation[id] and car.getDriver then
+            local driver = car:getDriver()
+            if driver and driver ~= p then return false end
+        end
+        return true
+    end
+    local permit = entry or continuation[id]
+    return fm and permit ~= nil and permit.player == p and permit.msg.fm
+        and (entry ~= nil or now <= permit.expires)
+end
+
 local function sendReject(p, ps, module, id, token, now)
     if not takeToken(ps, "reject", "rejectAt", PLAYER_REJECT_BURST, PLAYER_REJECT_RATE, now) then return end
     if not takeToken(globalState, "reject", "rejectAt", GLOBAL_REJECT_BURST, GLOBAL_REJECT_RATE, now) then return end
@@ -277,7 +294,7 @@ Events.OnClientCommand.Add(function(module, cmd, p, args)
         if entry and entry.player == p and entry.msg.token == token then return end
         if not takeToken(ps, "start", "startAt", PLAYER_START_BURST, PLAYER_START_RATE, now) then return end
         if not takeToken(globalState, "cmd", "cmdAt", GLOBAL_CMD_BURST, GLOBAL_CMD_RATE, now) then return end
-        if not getVehicleById(id) then
+        if not hasCarPermit(p, id, args.fm == true, now) then
             sendReject(p, ps, module, id, token, now)
             return
         end

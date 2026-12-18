@@ -260,19 +260,28 @@ class KahluaStress {
             assert(sentTotal == 0, "Hostile wire payload produced outbound packets: " .. sentTotal)
             print(string.format("[Kahlua2 A] Wire-serialized hostile payloads (%d cases): sent=%d (PASS)", #hostile, sentTotal))
 
-            -- Test B: Passenger FM hijack prevention when driver is seated
+            -- Test B: Passenger FM hijack prevention + remote vehicle bucket isolation
             clock = clock + 10000
             hooks.OnTick()
             resetCounters()
             wireCmd("start", passenger, { vehicle = 1000, token = 555, track = RadioMagicTracks[1], fm = true })
             assert(sentByCmd.start == 0 and sentByCmd.reject == 1, "Passenger hijacked FM while driver seated!")
+            -- Remote attacker targeting vehicle 1000 cannot drain driver's vehicle bucket
+            for i = 1, 20 do
+                wireCmd("start", attackers[1].player, { vehicle = 1000, token = 9000 + i, track = RadioMagicTracks[1], fm = true })
+            end
+            resetCounters()
+            wireCmd("start", attacker, { vehicle = 1000, token = 557, track = RadioMagicTracks[1], fm = true })
+            assert(sentByCmd.start == 31, "Driver vehicle bucket was drained by remote attacker: " .. sentByCmd.start)
+            wireCmd("stop", attacker, { vehicle = 1000, token = 557 })
             -- When driver exits (driver = nil), passenger CAN start FM
             attackerCar.driver = nil
+            resetCounters()
             wireCmd("start", passenger, { vehicle = 1000, token = 556, track = RadioMagicTracks[1], fm = true })
             assert(sentByCmd.start == 31, "Passenger could not start FM with empty driver seat: " .. sentByCmd.start)
             wireCmd("stop", passenger, { vehicle = 1000, token = 556 })
             attackerCar.driver = attacker
-            print("[Kahlua2 B] Driver/passenger FM authority verified (PASS)")
+            print("[Kahlua2 B] Driver/passenger FM authority + remote bucket isolation verified (PASS)")
 
             -- Test C: 50,000 real wire-serialized unauth alive flood inside Kahlua2
             clock = clock + 10000
