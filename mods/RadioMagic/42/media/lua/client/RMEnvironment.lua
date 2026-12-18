@@ -145,20 +145,70 @@ function Env.trace(cell, x, y, z, tx, ty)
     return gain
 end
 
+local function sameRoomPair(r1, r2, a, b)
+    return (r1 == a and r2 == b) or (r1 == b and r2 == a)
+end
+
+-- Check for an open window or door within 3 tiles of a blocked wall/door edge
+-- connecting the same two rooms (or room <-> exterior) so sound escapes
+-- around closed doors and walls through nearby open house windows.
+local function findNearbyOpenPortal(cell, hitX, hitY, z, hitRoomA, hitRoomB)
+    local bestGain, bestMuffle, bestKind = 0, 1, nil
+    for dx = -3, 3 do
+        for dy = -3, 3 do
+            local px, py = hitX + dx, hitY + dy
+            local sq1 = cell:getGridSquare(px, py, z)
+            if sq1 then
+                local r1 = sq1.getRoom and sq1:getRoom() or nil
+                for step = 1, 2 do
+                    local nx = step == 1 and (px + 1) or px
+                    local ny = step == 2 and (py + 1) or py
+                    local sq2 = cell:getGridSquare(nx, ny, z)
+                    if sq2 then
+                        local r2 = sq2.getRoom and sq2:getRoom() or nil
+                        if sameRoomPair(r1, r2, hitRoomA, hitRoomB) then
+                            local g, m, kind = transmissionDetailed(sq1, sq2)
+                            if kind == "open_window" or kind == "open_door" then
+                                local dist = math.sqrt(dx * dx + dy * dy)
+                                local falloff = 1 / (1 + 0.16 * dist)
+                                local baseGain = kind == "open_door" and 0.96 or 0.92
+                                local baseClear = kind == "open_door" and 0.94 or 0.90
+                                local bg = baseGain * falloff
+                                local bm = 1 - baseClear * falloff
+                                if bg > bestGain then
+                                    bestGain, bestMuffle, bestKind = bg, bm, kind
+                                end
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end
+    return bestGain, bestMuffle, bestKind
+end
+
 function Env.traceDetailed(cell, x, y, z, tx, ty)
     local dx, dy = math.abs(tx - x), math.abs(ty - y)
     local sx, sy = tx > x and 1 or -1, ty > y and 1 or -1
     local i, j, gain, clear = 0, 0, 1, 1
+    local firstHit
     local stats = {
         walls = 0,
         closedDoors = 0,
         openDoors = 0,
         closedWindows = 0,
         openWindows = 0,
+        bypass = false,
     }
-    local function applyEdge(g, m, kind)
+    local function applyEdge(g, m, kind, ea, eb, ex, ey)
         gain = gain * g
         clear = clear * (1 - m)
+        if kind == "wall" or kind == "closed_door" or kind == "closed_window" then
+            if not firstHit and ea and eb then
+                firstHit = { a = ea, b = eb, x = ex, y = ey }
+            end
+        end
         if kind == "wall" then stats.walls = stats.walls + 1
         elseif kind == "closed_door" then stats.closedDoors = stats.closedDoors + 1
         elseif kind == "open_door" then stats.openDoors = stats.openDoors + 1
@@ -180,21 +230,37 @@ function Env.traceDetailed(cell, x, y, z, tx, ty)
             local g3, m3, k3 = transmissionDetailed(a, v)
             local g4, m4, k4 = transmissionDetailed(v, b)
             if g1 * g2 >= g3 * g4 then
-                applyEdge(g1, m1, k1)
-                applyEdge(g2, m2, k2)
+                applyEdge(g1, m1, k1, a, h, x, y)
+                applyEdge(g2, m2, k2, h, b, nx, y)
             else
-                applyEdge(g3, m3, k3)
-                applyEdge(g4, m4, k4)
+                applyEdge(g3, m3, k3, a, v, x, y)
+                applyEdge(g4, m4, k4, v, b, x, ny)
             end
         else
             local g, m, k = transmissionDetailed(a, b)
-            applyEdge(g, m, k)
+            applyEdge(g, m, k, a, b, x, y)
         end
         a, x, y = b, nx, ny
     end
-    -- Distinguish closed door + open window nearby from sealed room:
-    -- check adjacent window openings when a single door/wall separates source and listener.
-    if stats.closedDoors > 0 and stats.openWindows > 0 then
+    -- Diffraction bypass: if the straight ray hit a wall, closed door, or closed
+    -- window, check nearby open windows/doors bridging the same room boundary.
+    if firstHit and (dx + dy) <= 28 then
+        local rA = firstHit.a.getRoom and firstHit.a:getRoom() or nil
+        local rB = firstHit.b.getRoom and firstHit.b:getRoom() or nil
+        local bg, bm, bkind = findNearbyOpenPortal(cell, firstHit.x, firstHit.y, z, rA, rB)
+        if bkind and bg > gain then
+            gain = bg
+            clear = math.max(clear, 1 - bm)
+            stats.bypass = true
+            if bkind == "open_window" then
+                stats.openWindows = stats.openWindows + 1
+            else
+                stats.openDoors = stats.openDoors + 1
+            end
+        end
+    end
+    -- Closed door + open window on the same wall lets extra mids escape.
+    if stats.closedDoors > 0 and stats.openWindows > 0 and not stats.bypass then
         gain = math.min(1, gain * 1.12)
         clear = math.min(1, clear * 1.25)
     end

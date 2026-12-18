@@ -465,12 +465,12 @@ local function mixLayers(s, gainFactor, outgoing)
             -- Open door + open window vents the cabin cleanly outward.
             bleedScale = 1.06
         elseif carInfo and not carInfo.doorOpen and carInfo.windowOpen then
-            bleedScale = 0.94 + 0.10 * (profile.bleed or 0.85)
+            bleedScale = 1.0 + 0.06 * (profile.bleed or 0.85)
         end
         local srcAtten = 1 - (1 - doorLoss * 0.75) * seal
         local dstAtten = 1 - 0.55 * receiver
         local gain = math.max(0, srcAtten * dstAtten * path * bleedScale)
-        local srcDirect = 1 - (0.30 + 0.55 * glassLoss) * seal
+        local srcDirect = 1 - (0.50 + 0.55 * glassLoss) * seal
         local dstDirect = 1 - 0.72 * receiver
         local airDirect = math.max(0, srcDirect * dstDirect * (1 - barrierMuffle))
         local muffled = s.far and near * (1 - airDirect) or 0

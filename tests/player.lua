@@ -1132,7 +1132,92 @@ end
 local roomSess = { device = { world = source(), player = player } }
 local rGain, rMuffle, rZone = env.barriers(roomSess, 900000)
 assert(rZone == "same_room" and rGain == 1 and rMuffle == 0.10)
+
+-- Regression: open house window 1 tile beside a closed door must vent sound via diffraction,
+-- while an open window belonging to a different room must NOT leak through.
+local houseRoom, otherRoom = {}, {}
+local function makeSq(x, y, room)
+    return {
+        x = x, y = y,
+        getRoom = function() return room end,
+        isWallTo = function(s, o) return s.x == 0 and o.x == 1 and s.y ~= 1 and s.y ~= 2 end,
+        getDoorTo = function(s, o) return (s.x == 0 and o.x == 1 and s.y == 0) and true or nil end,
+        isDoorBlockedTo = function() return true end,
+        getWindowTo = function(s, o)
+            if s.x == 0 and o.x == 1 and s.y == 1 and o.y == 1 then
+                return { isOpen = function() return true end }
+            end
+            if s.x == 0 and o.x == 1 and s.y == 2 and o.y == 2 then
+                return { isOpen = function() return true end }
+            end
+            return nil
+        end,
+    }
+end
+local grid = {}
+for gx = -3, 4 do
+    for gy = -4, 5 do
+        local r = (gx <= 0) and ((gy == 2 and otherRoom) or houseRoom) or nil
+        grid[gx..","..gy] = makeSq(gx, gy, r)
+    end
+end
+function getCell() return { getGridSquare = function(_, x, y) return grid[x..","..y] end } end
+local sealedWall = env.traceDetailed(getCell(), 0, -4, 0, 1, -4) -- >3 tiles from any open window
+local nearOpenWin = env.traceDetailed(getCell(), 0, 0, 0, 1, 0) -- closed door, houseRoom open window at y=1
+assert(sealedWall.bypass == false and sealedWall.gain < 0.45 and sealedWall.muffle > 0.60)
+assert(nearOpenWin.bypass == true and nearOpenWin.gain > 0.72 and nearOpenWin.muffle < 0.30)
+assert(sealedWall.gain < nearOpenWin.gain and sealedWall.muffle > nearOpenWin.muffle)
+-- Room isolation: wall at y=5 belongs to houseRoom; only otherRoom (y=2) has an open window within 3 tiles.
+local isoCell = {
+    getGridSquare = function(_, x, y)
+        return {
+            x = x, y = y,
+            getRoom = function() return x <= 0 and (y == 2 and otherRoom or houseRoom) or nil end,
+            isWallTo = function(s, o) return s.x == 0 and o.x == 1 and s.y ~= 2 end,
+            getDoorTo = function() return nil end,
+            getWindowTo = function(s, o)
+                if s.x == 0 and o.x == 1 and s.y == 2 and o.y == 2 then
+                    return { isOpen = function() return true end }
+                end
+                return nil
+            end,
+        }
+    end
+}
+local isolatedWin = env.traceDetailed(isoCell, 0, 4, 0, 1, 4)
+assert(isolatedWin.bypass == false and isolatedWin.gain < 0.45)
 getCell = prevCellRoom
+
+-- Car window escape progression: 4-window car closed < 1 open window < door open (unmistakable jump)
+local wCar = source()
+local wDoor = { open=false, isOpen=function(s) return s.open end }
+local wDoorPart = { getId=function() return "DoorFrontLeft" end, getDoor=function() return wDoor end, getWindow=function() return nil end, getItemType=function() return nil end }
+local function wGlass()
+    return {
+        delta=0,
+        getId=function() return "WindowFrontLeft" end,
+        getDoor=function() return nil end,
+        getItemType=function() return nil end,
+        getWindow=function(s)
+            return {
+                isDestroyed=function() return false end,
+                isOpenable=function() return true end,
+                getOpenDelta=function() return s.delta end,
+                isOpen=function() return s.delta >= 1 end,
+            }
+        end,
+    }
+end
+local wParts = { wDoorPart, wGlass(), wGlass(), wGlass(), wGlass() }
+wCar.getPartCount = function() return #wParts end
+wCar.getPartByIndex = function(_, i) return wParts[i + 1] end
+local prof69 = { seal=0.81, bleed=0.86, glass=0.72, door=0.58 }
+local sClosed = RMAcoustics.seal(wCar, prof69)
+wParts[2].delta = 1
+local sOneWin = RMAcoustics.seal(wCar, prof69)
+wDoor.open = true
+local sOpenDoor = RMAcoustics.seal(wCar, prof69)
+assert(sClosed > 0.75 and sOneWin < 0.40 and sOpenDoor == 0)
 
 -- Zombie damage: opt-in only, damages outer car part & world radio until shut off/broken.
 local fakeZombie = { x=10.5, y=0.5, isZombie=function() return true end, isDead=function() return false end, getX=function(s) return s.x end, getY=function(s) return s.y end }

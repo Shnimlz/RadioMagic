@@ -108,7 +108,7 @@ function RM.seal(car, profile)
     local scaled = raw
     if windowOpen then
         local bleed = profile.bleed or 0.85
-        scaled = math.max(0, 1 - math.sqrt(frac) * (0.75 + 0.35 * bleed))
+        scaled = math.max(0, 1 - (frac ^ 0.40) * (0.85 + 0.30 * bleed))
     end
     scaled = math.max(0, math.min(1, scaled * baseSeal))
     return scaled, info
