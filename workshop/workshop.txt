@@ -5,12 +5,16 @@ description=Leave a car radio playing, step outside and shut the door. Hear the 
 description=
 description=[b]Build 42.23 • Single-player & multiplayer • Five songs included[/b]
 description=
+description=[b]New in 0.3.0[/b] Vehicle profiles for the base game and KI5, sound through doors and windows, replaceable portable deck batteries and optional zombie damage. Older music packs remain compatible.
+description=
 description=[h2]Start listening[/h2]
 description=[list]
 description=[*][b]Radio[/b] — Save 99.4 MHz as a preset on a powered radio, select it and press Tune in.
 description=[*][b]CDs[/b] — Play a disc in a car, a portable deck or a compatible radio.
 description=[*][b]Multiplayer[/b] — Nearby players hear your car stereo. Portable and placed radios play locally. Use the same packs and load order on every client and the server.
 description=[/list]
+description=[url=https://steamcommunity.com/sharedfiles/filedetails/?id=3858417058]Radio Magic Broadcasting[/url] is a separate experimental multiplayer add-on for live HAM stations. Music playback needs no Java add-on.
+description=
 description=[h2]Make your own music pack[/h2]
 description=[url=https://github.com/Shnimlz/RadioMagic/releases/latest][img]https://raw.githubusercontent.com/Shnimlz/RadioMagic/main/artwork/RadioMagic-Studio.png[/img][/url]
 description=Add songs and cover art, arrange the tracks and export a private or public Workshop draft. Each song becomes a CD and joins 99.4 FM. Only pack creators need Studio.
@@ -19,7 +23,7 @@ description=[url=https://github.com/Shnimlz/RadioMagic/releases/latest/download/
 description=
 description=[h2]Load order[/h2]
 description=[b]1. RadioMagic[/b] — Required. Low CPU audio is on by default.
-description=[b]2. RadioMagicAnalog[/b] — Optional. Adds tape, radio and stereo profiles.
+description=[b]2. RadioMagicAnalog[/b] — Optional. Adds vehicle-specific profiles, Bass Boost and stereo effects.
 description=[b]3. Music packs[/b] — Eject discs before removing a pack.
 description=
 description=[url=https://github.com/Shnimlz/RadioMagic#english]Server settings & troubleshooting[/url]  •  [url=https://github.com/uncle-sheepsky/duru-ai-cc0-bgm]Music by DURU-AI (CC0)[/url]  •  Luna voiced by Inworld Ashley and Itzel

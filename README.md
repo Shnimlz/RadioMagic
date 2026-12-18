@@ -4,9 +4,13 @@
 
 [Downloads / Descargas](https://github.com/Shnimlz/RadioMagic/releases/latest) · **RadioMagic-42.23.zip** (game / juego) · **RadioMagicStudio** (Windows / Linux) · **RadioMagic-AlbumKit-Linux.tar.gz** (CLI)
 
+[Radio Magic on Steam](https://steamcommunity.com/sharedfiles/filedetails/?id=3858039415) · [Broadcasting on Steam](https://steamcommunity.com/sharedfiles/filedetails/?id=3858417058) · [Broadcasting guide / Guía de Broadcasting](addons/RadioMagicBroadcasting/README.md)
+
 [![Radio Magic Studio for Windows and Linux](artwork/RadioMagic-Studio.png)](https://github.com/Shnimlz/RadioMagic/releases/latest)
 
 ## English
+
+**Radio Magic 0.3.0** adds Bass Boost, [vehicle and building acoustics](VEHICLE_AUDIO_CHANGES.md), replaceable deck batteries and optional zombie damage. [Broadcasting](addons/RadioMagicBroadcasting/README.md) is a separate experimental multiplayer mod for live HAM stations. Voice effects require ZombieBuddy on each listening client. Music and CDs work without it.
 
 **License.** The [Community License](LICENSE) covers the mod and project artwork on this branch. Personal play, noncommercial community servers and independent packs are welcome. Link to the official item in collections. Reuploads, bundled copies and commercial use of the mod require written permission. [v0.1.0](https://github.com/Shnimlz/RadioMagic/tree/v0.1.0) retains its original MIT terms.
 
@@ -23,9 +27,9 @@ Tune a car radio to **99.4 MHz** and take a walk around it. Open a door, move be
 ### What you will hear
 
 - Each radio follows its own playlist. Luna alternates two greetings for each period, starting at 06:00, 12:00, 15:00 and 20:00. She waits for the song to end. With Low CPU audio off, consecutive songs with duration metadata crossfade for up to four seconds. The transition follows elapsed time and does not match beats.
-- **By vehicle** assigns approximate equipment profiles to 152 base-game script names. Supported KI5 vehicles use the year prefix when registered by [that DAMN Library](https://steamcommunity.com/workshop/filedetails/?id=3171167894). Unknown vehicles default to Radio Mode. Choose Radio Mode, Warm Tape, Stereo or Original in Mod Options. Changes apply to the next track.
-- For a manual override, add `RadioMagicOverrides["Base.MyCar"] = "Stereo"` to `RadioMagicAnalog/42/media/lua/client/RMCustom.lua`. Valid values are `Radio`, `Tape`, `Stereo` and `Clean`. Keep a copy when updating.
-- Windows, doors, walls, distance and both vehicle cabins affect the mix. Sound obstruction is approximate. The **Music attracts zombies** option controls extra alerts from this mod. Engine, horn and native radio noise remain under game control.
+- **By vehicle** includes 152 base game and 343 KI5 script IDs, with additional matching rules for variants. These profiles approximate factory equipment. Choose Radio Mode, Warm Tape, Original, Stereo or Bass Boost to override them. Older packs without a Bass layer fall back to Stereo. Changes apply to the next track.
+- For a manual override, add `RadioMagicOverrides["Base.MyCar"] = "Stereo"` to `RadioMagicAnalog/42/media/lua/client/RMCustom.lua`. Valid values are `Radio`, `Tape`, `Stereo`, `Bass` and `Clean`. Keep a copy when updating.
+- Windows, doors, walls, distance and both vehicle cabins affect the mix. Sound obstruction is approximate. The **Music attracts zombies** option controls extra alerts from this mod. Engine, horn and native radio noise remain under game control. The portable deck uses a replaceable battery. Zombie damage to vehicles and placed radios is optional and off by default.
 
 ### Multiplayer and limits
 
@@ -50,6 +54,8 @@ Build a standalone album from the [bilingual Album Kit guide](ALBUMS.md). The ki
 Source builds require Node.js 22+, Bash, FFmpeg with libvorbis, stable Rust and Git. Run `git submodule update --init` before building the CLI or Studio to fetch the pinned axAudio DSP. Use the prebuilt Album Kit to create packs without Rust. Players only need the installed mods. See [build commands](#crear-un-catálogo) and [test commands](#pruebas).
 
 ## Español
+
+**Radio Magic 0.3.0** añade Bass Boost, acústica de vehículos y edificios, pilas reemplazables y daños opcionales por zombis. [Broadcasting](addons/RadioMagicBroadcasting/README.md) es un complemento experimental independiente para emisoras HAM en multijugador. El efecto de voz requiere ZombieBuddy en cada cliente que escucha. La música y los CD funcionan sin él.
 
 **Licencia.** La [licencia comunitaria](LICENSE) cubre el mod y el arte del proyecto en esta rama. Permite jugar, usar servidores comunitarios sin fines comerciales y crear packs independientes. En colecciones enlaza al mod oficial. Para resubirlo, incluir una copia en un paquete o explotarlo comercialmente necesitas permiso por escrito. La [v0.1.0](https://github.com/Shnimlz/RadioMagic/tree/v0.1.0) conserva sus condiciones MIT originales.
 
@@ -93,25 +99,25 @@ En RMPlayer.lua, RadioMagicFM controla gapMs (850 ms más el margen del sondeo d
 
 ## Perfiles por vehículo
 
-Con Analog Acoustics activo, abre Opciones → Mods → Radio Magic [Analog Acoustics] → Preset de sonido. Elige Por vehículo, Radio Mode, Warm Tape, Original o Stereo. La selección se aplica en la siguiente pista. Las configuraciones anteriores conservan su valor guardado. Sin el complemento se usa Original.
+Con Analog Acoustics activo, abre Opciones → Mods → Radio Magic [Analog Acoustics] → Preset de sonido. Elige Por vehículo, Radio Mode, Warm Tape, Original, Stereo o Bass Boost. La selección se aplica en la siguiente pista. Las configuraciones anteriores conservan su valor guardado. Sin el complemento se usa Original.
 
-Por vehículo utiliza una tabla de 152 nombres de scripts de B42.23 en RMAnalog.lua. La elección es una aproximación por modelo y gama. Por ejemplo CarNormal usa Radio Mode, CarStationWagon usa Warm Tape y ModernCar usa Stereo (38 Hz a 16 kHz y ancho completo). No hay datos fiables del equipo de fábrica de cada versión.
+La opción Por vehículo incluye 152 identificadores del juego base y 343 de KI5 en `RMVehicleProfiles.lua`. Los perfiles aproximan la acústica de cada modelo. Si un pack anterior no tiene capa de graves, Bass Boost usa Stereo.
 
-Con that DAMN Library (Workshop 3171167894, id damnlib), solo se interpreta el prefijo de año en modelos registrados por DAMN como Base.85clubMan. Los prefijos 30–79 usan Radio Mode, 80–89 Warm Tape y 90–99 o 00–29 Stereo. Los nombres no reconocidos y equipos sin vehículo usan Radio Mode. La biblioteca es opcional y no se redistribuye.
+La tabla usa reglas adicionales para variantes de KI5. Si tienes [that DAMN Library](https://steamcommunity.com/workshop/filedetails/?id=3171167894), se puede estimar el perfil de otros vehículos registrados a partir del año del modelo. Los vehículos sin coincidencia usan Radio Mode.
 
-Para definir una excepción, añade una línea en RadioMagicAnalog/42/media/lua/client/RMCustom.lua y reinicia el juego. Usa el identificador completo y uno de Radio, Tape, Stereo o Clean. En MP distribuye la misma tabla a todos los clientes.
+Para definir una excepción, añade una línea en RadioMagicAnalog/42/media/lua/client/RMCustom.lua y reinicia el juego. Usa el identificador completo y uno de Radio, Tape, Stereo, Bass o Clean. En MP distribuye la misma tabla a todos los clientes.
 
     RadioMagicOverrides["Base.MiAuto"] = "Stereo"
 
 
 
-Radio Mode mezcla en mono (16 kHz) y Warm Tape conserva estéreo reducido (24 kHz). Stereo conserva ancho completo (32 kHz) y Original conserva la grabación sin coloreado. Desde fuera de un vehículo, una cabina cerrada atenúa el sonido y mezcla hacia la capa lejana compartida (`Far`, paso bajo de 1450 Hz en mono a 16 kHz). Una ventana rota o sin cristal cuenta como abierta; el capó y la cajuela no intervienen. Una puerta lateral abierta o todas las ventanillas abiertas eliminan el aislamiento de cabina. El juego consulta el vehículo cada 100 ms y suaviza una transición completa en 400 ms.
+Radio Mode usa mono a 16 kHz y Warm Tape conserva estéreo reducido a 24 kHz. Stereo y Bass Boost usan 32 kHz en el perfil compacto. Original reproduce la capa limpia. Desde el exterior, puertas, cristales, ventanillas y materiales de construcción influyen en la mezcla. La dirección del sonido depende de las aberturas disponibles.
 
-El generador Rust usa axAudio DspChain a 48 kHz y exporta cinco capas por tema (`Clean`, `Radio`, `Tape`, `Stereo` y una capa `Far` compartida). Los packs externos antiguos de diez capas (`*Far` por preset y `*Cabin`) siguen funcionando por compatibilidad automática; si quieres reactivar la tercera capa `*Cabin` en packs antiguos con mezcla completa, establece `RadioMagicFM.cabinLayer = true`. Con `Low CPU audio` desactivado, Radio Magic precarga la siguiente canción de FM de forma escalonada (una capa por ciclo antes del fundido) para no apilar decodificaciones en un mismo fotograma. Lua ajusta las ganancias durante la partida, sin ejecutar Rust en PZ.
+El generador Rust usa axAudio DspChain a 48 kHz y exporta seis capas por tema (`Clean`, `Radio`, `Tape`, `Stereo`, `Bass` y una capa `Far` compartida). Los packs externos antiguos de diez capas (`*Far` por preset y `*Cabin`) siguen funcionando por compatibilidad automática. Si quieres reactivar la tercera capa `*Cabin` en packs antiguos con mezcla completa, establece `RadioMagicFM.cabinLayer = true`. Con `Low CPU audio` desactivado, Radio Magic precarga la siguiente canción de FM de forma escalonada (una capa por ciclo antes del fundido) para no apilar decodificaciones en un mismo fotograma. Lua ajusta las ganancias durante la partida, sin ejecutar Rust en PZ.
 
 ## Entorno y zombis
 
-En Opciones → Mods → Radio Magic, «La música atrae zombis» viene activado. Desmarca y aplica para suprimir los avisos de ruido de los CD. El motor, la bocina, las señales de la radio original y los sonidos de otros mods siguen las reglas de PZ. Los avisos ya emitidos pueden haber orientado a los zombis.
+En Opciones → Mods → Radio Magic, «La música atrae zombis» viene activado. Desmarca y aplica para suprimir los avisos de ruido de los CD. El motor, la bocina, las señales de la radio original y los sonidos de otros mods siguen las reglas de PZ. Los avisos ya emitidos pueden haber orientado a los zombis. El reproductor portátil consume una pila reemplazable. Los daños de zombis a vehículos y radios colocadas son opcionales y están desactivados por defecto.
 
 El equipo emite un aviso al iniciar la música y aproximadamente cada cuatro segundos de reproducción. Los radios máximos de diseño son 60 casillas para un auto abierto, 18 para uno cerrado, 40 para un equipo colocado y 18 para un portátil. El volumen reduce proporcionalmente radio e intensidad. En silencio o con auriculares conectados a la radio de inventario no se emite el aviso adicional. El radio indica el estímulo enviado a PZ y no garantiza que todos los zombis dentro de él respondan.
 
@@ -125,8 +131,11 @@ Instala el mismo catálogo e identificadores en servidor y clientes. Activa Radi
 
 ```lua
 RadioMagic = {
-    Preset = 4, -- 1 Radio Mode, 2 Warm Tape, 3 Original, 4 Por vehículo, 5 Stereo
+    Preset = 4, -- 1 Radio Mode, 2 Warm Tape, 3 Original, 4 Por vehículo, 5 Stereo, 6 Bass Boost
     ZombieAttraction = true, -- false desactiva el ruido adicional de los CD
+    LowCPU = true,
+    ZombieDestroyVehicles = false,
+    ZombieDestroyRadios = false,
 },
 ```
 
@@ -165,9 +174,9 @@ El [Album Kit y las herramientas](LICENSE-MIT) conservan la licencia MIT. Las ci
 
 ## Server performance profiles & Low CPU audio / Perfiles de servidor y audio ligero
 
-The five built-in demos use a 5-layer hybrid layout (~83 MiB total installed): `Radio` and shared `Far` ship as 16 kHz mono WAV (~1 ms open, 6.8 MiB RAM per ~3.5 min track), while `Clean`, `Tape` (24 kHz) and `Stereo` (32 kHz) ship as OGG. New Album Kit / Studio packs export 5 layers per song (`Clean`, `Radio`, `Tape`, `Stereo`, shared `Far`), and existing 10-layer packs remain compatible automatically. Clients cap concurrent remote vehicles to the 6 nearest (`RadioMagicFM.maxRemoteSessions = 6`) and use `stopSoundLocal` to avoid redundant stop packets.
+The five built-in demos have six layers per track. Radio and shared Far are 16 kHz mono WAV. Clean, Tape, Stereo and Bass are OGG. The complete music mod installs about 94 MiB. Studio and the Album Kit export six OGG files per song. Only the layers needed for playback are opened.
 
-Las cinco demos integradas usan un diseño híbrido de cinco capas (~83 MiB instalados en total): `Radio` y la capa compartida `Far` van en WAV mono de 16 kHz (~1 ms de apertura, 6,8 MiB de RAM por tema de ~3,5 min), mientras que `Clean`, `Tape` (24 kHz) y `Stereo` (32 kHz) van en OGG. Los packs nuevos del Album Kit y Studio exportan cinco capas por canción y los packs antiguos de diez capas siguen funcionando sin cambios. En multijugador cada cliente limita las radios remotas simultáneas a los 6 vehículos más cercanos (`RadioMagicFM.maxRemoteSessions = 6`) y usa `stopSoundLocal` para no enviar paquetes sobrantes al servidor.
+Las cinco demos usan seis capas por tema. Radio y Far son WAV mono de 16 kHz. Clean, Tape, Stereo y Bass son OGG. El mod musical completo ocupa unos 94 MiB instalado. Studio y el Album Kit exportan seis archivos OGG por canción. El reproductor abre las capas necesarias para la reproducción.
 
 **Enabled by default (`LowCPU = true`).** One layer per source keeps distance,
 walls and cabin isolation while disabling FM crossfades and mid-track EQ swaps.
@@ -185,18 +194,18 @@ Desmarca **Sandbox → Radio Magic → Audio ligero** para mezcla de dos capas
 |---|---:|---:|---|
 | **Light / Roleplay (8–16 GB clients)** | `true` | `1` (Radio Mode) | 1 layer (16 kHz mono), ~6.8 MiB FMOD RAM per 3.5 min track (~400 MiB for 60 tracks). Minimal hitches and RAM. |
 | **Balanced / RP (16+ GB clients)** | `false` | `1` or `4` | 2 layers (`Near` + shared `Far`), FM crossfades, staggered preloading. |
-| **High-performance / Immersion** | `false` | `4` (By vehicle) | Vehicle profiles (`Radio`/`Tape`/`Stereo`) + shared `Far` + crossfades. |
+| **High-performance / Immersion** | `false` | `4` (By vehicle) | Vehicle profiles (`Radio`/`Tape`/`Stereo`/`Bass`) + shared `Far` + crossfades. |
 
 > **Heavy servers note (50+ players, huge modlists, 100+ songs, multi-hour sessions):**
 > Project Zomboid 42.23 loads every file-based audio clip synchronously via `FMODManager.loadSound` and keeps the decoded PCM sample cached in native FMOD memory (`fileToSoundMap`) until the player restarts the game. Pure Lua cannot stream files or free that cache. On heavy servers:
 > - Keep `LowCPU = true` and `Preset = 1` (`Radio Mode`) so clients cache one 16 kHz mono layer (~6.8 MiB/track) instead of multiple 32–48 kHz copies per car preset.
-> - Prefer v0.2 5-layer packs (or rebuild legacy 48 kHz packs with the updated Studio/Album Kit). Legacy 48 kHz stereo packs can accumulate 2.5–6+ GiB of native FMOD RAM over long sessions with `LowCPU = false`.
+> - Prefer compact six-layer packs (or rebuild legacy 48 kHz packs with the updated Studio/Album Kit). Legacy 48 kHz stereo packs can accumulate 2.5–6+ GiB of native FMOD RAM over long sessions with `LowCPU = false`.
 > - Curate seasonal playlists (e.g. 40–100 tracks) rather than mounting hundreds of tracks at once, and advise players with 8–16 GB RAM to restart the client between long sessions.
 >
 > **Nota para servidores pesados (50+ jugadores, listas grandes de mods, 100+ canciones, sesiones largas):**
 > Project Zomboid 42.23 carga todo audio basado en archivos de forma síncrona mediante `FMODManager.loadSound` y mantiene el PCM decodificado en memoria nativa de FMOD (`fileToSoundMap`) hasta que el jugador cierra el juego. Desde Lua puro no es posible hacer streaming ni liberar esa caché. En servidores pesados:
 > - Mantén `LowCPU = true` y `Preset = 1` (`Radio Mode`) para que cada cliente cachee una sola capa mono de 16 kHz (~6,8 MiB/tema) en lugar de varias copias de 32–48 kHz según el coche.
-> - Usa packs optimizados de 5 capas (o reexporta packs antiguos de 48 kHz con Studio o el Album Kit actualizado). Los packs antiguos de 48 kHz estéreo pueden acumular 2,5–6+ GiB de RAM nativa en sesiones largas con `LowCPU = false`.
+> - Usa packs compactos de seis capas (o reexporta packs antiguos de 48 kHz con Studio o el Album Kit actualizado). Los packs antiguos de 48 kHz estéreo pueden acumular 2,5–6+ GiB de RAM nativa en sesiones largas con `LowCPU = false`.
 > - Limita el catálogo activo por temporada (p. ej. 40–100 temas) en vez de activar cientos a la vez, y recomienda reiniciar el cliente tras sesiones de varias horas en equipos con 8–16 GB de RAM.
 
 ### Debug monitor (`-debug` only) / Monitor de depuración (solo en `-debug`)

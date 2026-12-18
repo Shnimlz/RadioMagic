@@ -1,6 +1,6 @@
 # Radio Magic — Vehicle Audio, 3D Surround, World Damage & Battery Reference
 
-Status: **Implemented & locally tested — synced to `~/Zomboid/mods/` — NOT pushed to GitHub / NOT published to Workshop**
+Release notes for Radio Magic 0.3.0 on Project Zomboid 42.23.
 Base commit: `6523b36` (Build 42.23)
 
 ## Verified Engine Facts (`projectzomboid.jar`)
@@ -113,7 +113,7 @@ Base commit: `6523b36` (Build 42.23)
 - `node tools/album.mjs` + `node tests/check-pack.mjs` on `albums/example`: passed both `compact` and `full` profiles (`1 CDs, 6 OGGs, 20.0 seconds`).
 - `--upgrade` verified on isolated `/tmp` copies of real packs (originals untouched):
   - `RMAlbumMidnight93` (public, `id=3858047507`, 10-layer legacy Classic 48 kHz): pass 1 `bass=1, reverb=300, audio=11`, pass 2 `bass=0, reverb=0, audio=11`; preserved `id=3858047507`, `tags=Build 42;Audio`, `visibility=public`, full custom tracklist; generated 48 kHz `Bass` matching `Stereo` byte count (`21651696`).
-  - `RMAlbumMixesYoutube` (private, 5-layer Compact 32 kHz): pass 1 `bass=1, reverb=250, audio=6`, pass 2 `bass=0, reverb=0, audio=6`; generated 32 kHz `Bass` matching `Stereo` byte count (`18918636`).
+  - Private test album (5-layer Compact 32 kHz): pass 1 `bass=1, reverb=250, audio=6`, pass 2 `bass=0, reverb=0, audio=6`; generated 32 kHz `Bass` matching `Stereo` byte count (`18918636`).
 
 ## Known Limitations & In-Game Test Checklist
 
@@ -128,4 +128,3 @@ Base commit: `6523b36` (Build 42.23)
   - Test `ZombieDestroyVehicles = true` and `ZombieDestroyRadios = true` in Sandbox / ModOptions.
   - Test `Base.RMDeck` battery drain + eject/insert `Base.Battery`.
   - Test Studio GUI `Page::Upgrade` and `Page::Visibility` update flow visually in desktop window (`~/Applications/RadioMagicStudio` and `dist/` remain on CI build `6523b36` until user asks to push/package).
-- **NOT pushed to GitHub** (`origin/main` stays at `6523b36`).
