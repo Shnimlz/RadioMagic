@@ -2,6 +2,10 @@
   "Sandbox_RadioMagic": "Radio Magic",
   "Sandbox_RadioMagic_ZombieAttraction": "La música atrae zombis",
   "Sandbox_RadioMagic_ZombieAttraction_tooltip": "Controla el ruido adicional de los CD. En multijugador decide el servidor. No modifica los sonidos del juego base.",
+  "Sandbox_RadioMagic_ZombieDestroyVehicles": "Los zombis dañan vehículos ruidosos",
+  "Sandbox_RadioMagic_ZombieDestroyVehicles_tooltip": "Si se activa, los zombis atraídos por una radio de auto a volumen alto golpean puertas, ventanas y la radio hasta detenerla.",
+  "Sandbox_RadioMagic_ZombieDestroyRadios": "Los zombis destruyen radios ruidosas",
+  "Sandbox_RadioMagic_ZombieDestroyRadios_tooltip": "Si se activa, los zombis atraídos por una radio colocada a volumen alto la dañan hasta apagarla y romperla.",
   "Sandbox_RadioMagic_LowCPU": "Audio ligero",
   "Sandbox_RadioMagic_LowCPU_tooltip": "Una capa por fuente, sin fundidos FM ni cambios de filtro durante la pista. Conserva volumen, distancia y aislamiento."
 }

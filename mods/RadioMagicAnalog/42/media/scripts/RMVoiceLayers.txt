@@ -9,6 +9,8 @@ module Base
             file = media/sound/FM_Afternoon1EN_Radio.ogg,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.68,
+            reverbMaxRange = 28,
         }
     }
     sound FM_Afternoon1EN_Tape
@@ -20,6 +22,8 @@ module Base
             file = media/sound/FM_Afternoon1EN_Tape.ogg,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.68,
+            reverbMaxRange = 28,
         }
     }
     sound FM_Afternoon1EN_Stereo
@@ -31,6 +35,21 @@ module Base
             file = media/sound/FM_Afternoon1EN_Stereo.ogg,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.68,
+            reverbMaxRange = 28,
+        }
+    }
+    sound FM_Afternoon1EN_Bass
+    {
+        category = RadioMagic,
+        is3D = true,
+        clip
+        {
+            file = media/sound/FM_Afternoon1EN_Bass.ogg,
+            distanceMin = 8,
+            distanceMax = 45,
+            reverbFactor = 0.72,
+            reverbMaxRange = 32,
         }
     }
     sound FM_Afternoon1EN_Far
@@ -42,6 +61,8 @@ module Base
             file = media/sound/FM_Afternoon1EN_Far.ogg,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.88,
+            reverbMaxRange = 45,
         }
     }
     sound FM_Afternoon1_Radio
@@ -53,6 +74,8 @@ module Base
             file = media/sound/FM_Afternoon1_Radio.ogg,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.68,
+            reverbMaxRange = 28,
         }
     }
     sound FM_Afternoon1_Tape
@@ -64,6 +87,8 @@ module Base
             file = media/sound/FM_Afternoon1_Tape.ogg,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.68,
+            reverbMaxRange = 28,
         }
     }
     sound FM_Afternoon1_Stereo
@@ -75,6 +100,21 @@ module Base
             file = media/sound/FM_Afternoon1_Stereo.ogg,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.68,
+            reverbMaxRange = 28,
+        }
+    }
+    sound FM_Afternoon1_Bass
+    {
+        category = RadioMagic,
+        is3D = true,
+        clip
+        {
+            file = media/sound/FM_Afternoon1_Bass.ogg,
+            distanceMin = 8,
+            distanceMax = 45,
+            reverbFactor = 0.72,
+            reverbMaxRange = 32,
         }
     }
     sound FM_Afternoon1_Far
@@ -86,6 +126,8 @@ module Base
             file = media/sound/FM_Afternoon1_Far.ogg,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.88,
+            reverbMaxRange = 45,
         }
     }
     sound FM_Afternoon2EN_Radio
@@ -97,6 +139,8 @@ module Base
             file = media/sound/FM_Afternoon2EN_Radio.ogg,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.68,
+            reverbMaxRange = 28,
         }
     }
     sound FM_Afternoon2EN_Tape
@@ -108,6 +152,8 @@ module Base
             file = media/sound/FM_Afternoon2EN_Tape.ogg,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.68,
+            reverbMaxRange = 28,
         }
     }
     sound FM_Afternoon2EN_Stereo
@@ -119,6 +165,21 @@ module Base
             file = media/sound/FM_Afternoon2EN_Stereo.ogg,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.68,
+            reverbMaxRange = 28,
+        }
+    }
+    sound FM_Afternoon2EN_Bass
+    {
+        category = RadioMagic,
+        is3D = true,
+        clip
+        {
+            file = media/sound/FM_Afternoon2EN_Bass.ogg,
+            distanceMin = 8,
+            distanceMax = 45,
+            reverbFactor = 0.72,
+            reverbMaxRange = 32,
         }
     }
     sound FM_Afternoon2EN_Far
@@ -130,6 +191,8 @@ module Base
             file = media/sound/FM_Afternoon2EN_Far.ogg,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.88,
+            reverbMaxRange = 45,
         }
     }
     sound FM_Afternoon2_Radio
@@ -141,6 +204,8 @@ module Base
             file = media/sound/FM_Afternoon2_Radio.ogg,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.68,
+            reverbMaxRange = 28,
         }
     }
     sound FM_Afternoon2_Tape
@@ -152,6 +217,8 @@ module Base
             file = media/sound/FM_Afternoon2_Tape.ogg,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.68,
+            reverbMaxRange = 28,
         }
     }
     sound FM_Afternoon2_Stereo
@@ -163,6 +230,21 @@ module Base
             file = media/sound/FM_Afternoon2_Stereo.ogg,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.68,
+            reverbMaxRange = 28,
+        }
+    }
+    sound FM_Afternoon2_Bass
+    {
+        category = RadioMagic,
+        is3D = true,
+        clip
+        {
+            file = media/sound/FM_Afternoon2_Bass.ogg,
+            distanceMin = 8,
+            distanceMax = 45,
+            reverbFactor = 0.72,
+            reverbMaxRange = 32,
         }
     }
     sound FM_Afternoon2_Far
@@ -174,6 +256,8 @@ module Base
             file = media/sound/FM_Afternoon2_Far.ogg,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.88,
+            reverbMaxRange = 45,
         }
     }
     sound FM_Break1EN_Radio
@@ -185,6 +269,8 @@ module Base
             file = media/sound/FM_Break1EN_Radio.ogg,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.68,
+            reverbMaxRange = 28,
         }
     }
     sound FM_Break1EN_Tape
@@ -196,6 +282,8 @@ module Base
             file = media/sound/FM_Break1EN_Tape.ogg,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.68,
+            reverbMaxRange = 28,
         }
     }
     sound FM_Break1EN_Stereo
@@ -207,6 +295,21 @@ module Base
             file = media/sound/FM_Break1EN_Stereo.ogg,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.68,
+            reverbMaxRange = 28,
+        }
+    }
+    sound FM_Break1EN_Bass
+    {
+        category = RadioMagic,
+        is3D = true,
+        clip
+        {
+            file = media/sound/FM_Break1EN_Bass.ogg,
+            distanceMin = 8,
+            distanceMax = 45,
+            reverbFactor = 0.72,
+            reverbMaxRange = 32,
         }
     }
     sound FM_Break1EN_Far
@@ -218,6 +321,8 @@ module Base
             file = media/sound/FM_Break1EN_Far.ogg,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.88,
+            reverbMaxRange = 45,
         }
     }
     sound FM_Break1_Radio
@@ -229,6 +334,8 @@ module Base
             file = media/sound/FM_Break1_Radio.ogg,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.68,
+            reverbMaxRange = 28,
         }
     }
     sound FM_Break1_Tape
@@ -240,6 +347,8 @@ module Base
             file = media/sound/FM_Break1_Tape.ogg,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.68,
+            reverbMaxRange = 28,
         }
     }
     sound FM_Break1_Stereo
@@ -251,6 +360,21 @@ module Base
             file = media/sound/FM_Break1_Stereo.ogg,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.68,
+            reverbMaxRange = 28,
+        }
+    }
+    sound FM_Break1_Bass
+    {
+        category = RadioMagic,
+        is3D = true,
+        clip
+        {
+            file = media/sound/FM_Break1_Bass.ogg,
+            distanceMin = 8,
+            distanceMax = 45,
+            reverbFactor = 0.72,
+            reverbMaxRange = 32,
         }
     }
     sound FM_Break1_Far
@@ -262,6 +386,8 @@ module Base
             file = media/sound/FM_Break1_Far.ogg,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.88,
+            reverbMaxRange = 45,
         }
     }
     sound FM_Break2EN_Radio
@@ -273,6 +399,8 @@ module Base
             file = media/sound/FM_Break2EN_Radio.ogg,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.68,
+            reverbMaxRange = 28,
         }
     }
     sound FM_Break2EN_Tape
@@ -284,6 +412,8 @@ module Base
             file = media/sound/FM_Break2EN_Tape.ogg,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.68,
+            reverbMaxRange = 28,
         }
     }
     sound FM_Break2EN_Stereo
@@ -295,6 +425,21 @@ module Base
             file = media/sound/FM_Break2EN_Stereo.ogg,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.68,
+            reverbMaxRange = 28,
+        }
+    }
+    sound FM_Break2EN_Bass
+    {
+        category = RadioMagic,
+        is3D = true,
+        clip
+        {
+            file = media/sound/FM_Break2EN_Bass.ogg,
+            distanceMin = 8,
+            distanceMax = 45,
+            reverbFactor = 0.72,
+            reverbMaxRange = 32,
         }
     }
     sound FM_Break2EN_Far
@@ -306,6 +451,8 @@ module Base
             file = media/sound/FM_Break2EN_Far.ogg,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.88,
+            reverbMaxRange = 45,
         }
     }
     sound FM_Break2_Radio
@@ -317,6 +464,8 @@ module Base
             file = media/sound/FM_Break2_Radio.ogg,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.68,
+            reverbMaxRange = 28,
         }
     }
     sound FM_Break2_Tape
@@ -328,6 +477,8 @@ module Base
             file = media/sound/FM_Break2_Tape.ogg,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.68,
+            reverbMaxRange = 28,
         }
     }
     sound FM_Break2_Stereo
@@ -339,6 +490,21 @@ module Base
             file = media/sound/FM_Break2_Stereo.ogg,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.68,
+            reverbMaxRange = 28,
+        }
+    }
+    sound FM_Break2_Bass
+    {
+        category = RadioMagic,
+        is3D = true,
+        clip
+        {
+            file = media/sound/FM_Break2_Bass.ogg,
+            distanceMin = 8,
+            distanceMax = 45,
+            reverbFactor = 0.72,
+            reverbMaxRange = 32,
         }
     }
     sound FM_Break2_Far
@@ -350,6 +516,8 @@ module Base
             file = media/sound/FM_Break2_Far.ogg,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.88,
+            reverbMaxRange = 45,
         }
     }
     sound FM_Morning1EN_Radio
@@ -361,6 +529,8 @@ module Base
             file = media/sound/FM_Morning1EN_Radio.ogg,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.68,
+            reverbMaxRange = 28,
         }
     }
     sound FM_Morning1EN_Tape
@@ -372,6 +542,8 @@ module Base
             file = media/sound/FM_Morning1EN_Tape.ogg,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.68,
+            reverbMaxRange = 28,
         }
     }
     sound FM_Morning1EN_Stereo
@@ -383,6 +555,21 @@ module Base
             file = media/sound/FM_Morning1EN_Stereo.ogg,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.68,
+            reverbMaxRange = 28,
+        }
+    }
+    sound FM_Morning1EN_Bass
+    {
+        category = RadioMagic,
+        is3D = true,
+        clip
+        {
+            file = media/sound/FM_Morning1EN_Bass.ogg,
+            distanceMin = 8,
+            distanceMax = 45,
+            reverbFactor = 0.72,
+            reverbMaxRange = 32,
         }
     }
     sound FM_Morning1EN_Far
@@ -394,6 +581,8 @@ module Base
             file = media/sound/FM_Morning1EN_Far.ogg,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.88,
+            reverbMaxRange = 45,
         }
     }
     sound FM_Morning1_Radio
@@ -405,6 +594,8 @@ module Base
             file = media/sound/FM_Morning1_Radio.ogg,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.68,
+            reverbMaxRange = 28,
         }
     }
     sound FM_Morning1_Tape
@@ -416,6 +607,8 @@ module Base
             file = media/sound/FM_Morning1_Tape.ogg,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.68,
+            reverbMaxRange = 28,
         }
     }
     sound FM_Morning1_Stereo
@@ -427,6 +620,21 @@ module Base
             file = media/sound/FM_Morning1_Stereo.ogg,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.68,
+            reverbMaxRange = 28,
+        }
+    }
+    sound FM_Morning1_Bass
+    {
+        category = RadioMagic,
+        is3D = true,
+        clip
+        {
+            file = media/sound/FM_Morning1_Bass.ogg,
+            distanceMin = 8,
+            distanceMax = 45,
+            reverbFactor = 0.72,
+            reverbMaxRange = 32,
         }
     }
     sound FM_Morning1_Far
@@ -438,6 +646,8 @@ module Base
             file = media/sound/FM_Morning1_Far.ogg,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.88,
+            reverbMaxRange = 45,
         }
     }
     sound FM_Morning2EN_Radio
@@ -449,6 +659,8 @@ module Base
             file = media/sound/FM_Morning2EN_Radio.ogg,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.68,
+            reverbMaxRange = 28,
         }
     }
     sound FM_Morning2EN_Tape
@@ -460,6 +672,8 @@ module Base
             file = media/sound/FM_Morning2EN_Tape.ogg,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.68,
+            reverbMaxRange = 28,
         }
     }
     sound FM_Morning2EN_Stereo
@@ -471,6 +685,21 @@ module Base
             file = media/sound/FM_Morning2EN_Stereo.ogg,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.68,
+            reverbMaxRange = 28,
+        }
+    }
+    sound FM_Morning2EN_Bass
+    {
+        category = RadioMagic,
+        is3D = true,
+        clip
+        {
+            file = media/sound/FM_Morning2EN_Bass.ogg,
+            distanceMin = 8,
+            distanceMax = 45,
+            reverbFactor = 0.72,
+            reverbMaxRange = 32,
         }
     }
     sound FM_Morning2EN_Far
@@ -482,6 +711,8 @@ module Base
             file = media/sound/FM_Morning2EN_Far.ogg,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.88,
+            reverbMaxRange = 45,
         }
     }
     sound FM_Morning2_Radio
@@ -493,6 +724,8 @@ module Base
             file = media/sound/FM_Morning2_Radio.ogg,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.68,
+            reverbMaxRange = 28,
         }
     }
     sound FM_Morning2_Tape
@@ -504,6 +737,8 @@ module Base
             file = media/sound/FM_Morning2_Tape.ogg,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.68,
+            reverbMaxRange = 28,
         }
     }
     sound FM_Morning2_Stereo
@@ -515,6 +750,21 @@ module Base
             file = media/sound/FM_Morning2_Stereo.ogg,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.68,
+            reverbMaxRange = 28,
+        }
+    }
+    sound FM_Morning2_Bass
+    {
+        category = RadioMagic,
+        is3D = true,
+        clip
+        {
+            file = media/sound/FM_Morning2_Bass.ogg,
+            distanceMin = 8,
+            distanceMax = 45,
+            reverbFactor = 0.72,
+            reverbMaxRange = 32,
         }
     }
     sound FM_Morning2_Far
@@ -526,6 +776,8 @@ module Base
             file = media/sound/FM_Morning2_Far.ogg,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.88,
+            reverbMaxRange = 45,
         }
     }
     sound FM_Night1EN_Radio
@@ -537,6 +789,8 @@ module Base
             file = media/sound/FM_Night1EN_Radio.ogg,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.68,
+            reverbMaxRange = 28,
         }
     }
     sound FM_Night1EN_Tape
@@ -548,6 +802,8 @@ module Base
             file = media/sound/FM_Night1EN_Tape.ogg,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.68,
+            reverbMaxRange = 28,
         }
     }
     sound FM_Night1EN_Stereo
@@ -559,6 +815,21 @@ module Base
             file = media/sound/FM_Night1EN_Stereo.ogg,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.68,
+            reverbMaxRange = 28,
+        }
+    }
+    sound FM_Night1EN_Bass
+    {
+        category = RadioMagic,
+        is3D = true,
+        clip
+        {
+            file = media/sound/FM_Night1EN_Bass.ogg,
+            distanceMin = 8,
+            distanceMax = 45,
+            reverbFactor = 0.72,
+            reverbMaxRange = 32,
         }
     }
     sound FM_Night1EN_Far
@@ -570,6 +841,8 @@ module Base
             file = media/sound/FM_Night1EN_Far.ogg,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.88,
+            reverbMaxRange = 45,
         }
     }
     sound FM_Night1_Radio
@@ -581,6 +854,8 @@ module Base
             file = media/sound/FM_Night1_Radio.ogg,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.68,
+            reverbMaxRange = 28,
         }
     }
     sound FM_Night1_Tape
@@ -592,6 +867,8 @@ module Base
             file = media/sound/FM_Night1_Tape.ogg,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.68,
+            reverbMaxRange = 28,
         }
     }
     sound FM_Night1_Stereo
@@ -603,6 +880,21 @@ module Base
             file = media/sound/FM_Night1_Stereo.ogg,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.68,
+            reverbMaxRange = 28,
+        }
+    }
+    sound FM_Night1_Bass
+    {
+        category = RadioMagic,
+        is3D = true,
+        clip
+        {
+            file = media/sound/FM_Night1_Bass.ogg,
+            distanceMin = 8,
+            distanceMax = 45,
+            reverbFactor = 0.72,
+            reverbMaxRange = 32,
         }
     }
     sound FM_Night1_Far
@@ -614,6 +906,8 @@ module Base
             file = media/sound/FM_Night1_Far.ogg,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.88,
+            reverbMaxRange = 45,
         }
     }
     sound FM_Night2EN_Radio
@@ -625,6 +919,8 @@ module Base
             file = media/sound/FM_Night2EN_Radio.ogg,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.68,
+            reverbMaxRange = 28,
         }
     }
     sound FM_Night2EN_Tape
@@ -636,6 +932,8 @@ module Base
             file = media/sound/FM_Night2EN_Tape.ogg,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.68,
+            reverbMaxRange = 28,
         }
     }
     sound FM_Night2EN_Stereo
@@ -647,6 +945,21 @@ module Base
             file = media/sound/FM_Night2EN_Stereo.ogg,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.68,
+            reverbMaxRange = 28,
+        }
+    }
+    sound FM_Night2EN_Bass
+    {
+        category = RadioMagic,
+        is3D = true,
+        clip
+        {
+            file = media/sound/FM_Night2EN_Bass.ogg,
+            distanceMin = 8,
+            distanceMax = 45,
+            reverbFactor = 0.72,
+            reverbMaxRange = 32,
         }
     }
     sound FM_Night2EN_Far
@@ -658,6 +971,8 @@ module Base
             file = media/sound/FM_Night2EN_Far.ogg,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.88,
+            reverbMaxRange = 45,
         }
     }
     sound FM_Night2_Radio
@@ -669,6 +984,8 @@ module Base
             file = media/sound/FM_Night2_Radio.ogg,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.68,
+            reverbMaxRange = 28,
         }
     }
     sound FM_Night2_Tape
@@ -680,6 +997,8 @@ module Base
             file = media/sound/FM_Night2_Tape.ogg,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.68,
+            reverbMaxRange = 28,
         }
     }
     sound FM_Night2_Stereo
@@ -691,6 +1010,21 @@ module Base
             file = media/sound/FM_Night2_Stereo.ogg,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.68,
+            reverbMaxRange = 28,
+        }
+    }
+    sound FM_Night2_Bass
+    {
+        category = RadioMagic,
+        is3D = true,
+        clip
+        {
+            file = media/sound/FM_Night2_Bass.ogg,
+            distanceMin = 8,
+            distanceMax = 45,
+            reverbFactor = 0.72,
+            reverbMaxRange = 32,
         }
     }
     sound FM_Night2_Far
@@ -702,6 +1036,8 @@ module Base
             file = media/sound/FM_Night2_Far.ogg,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.88,
+            reverbMaxRange = 45,
         }
     }
     sound FM_Noon1EN_Radio
@@ -713,6 +1049,8 @@ module Base
             file = media/sound/FM_Noon1EN_Radio.ogg,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.68,
+            reverbMaxRange = 28,
         }
     }
     sound FM_Noon1EN_Tape
@@ -724,6 +1062,8 @@ module Base
             file = media/sound/FM_Noon1EN_Tape.ogg,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.68,
+            reverbMaxRange = 28,
         }
     }
     sound FM_Noon1EN_Stereo
@@ -735,6 +1075,21 @@ module Base
             file = media/sound/FM_Noon1EN_Stereo.ogg,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.68,
+            reverbMaxRange = 28,
+        }
+    }
+    sound FM_Noon1EN_Bass
+    {
+        category = RadioMagic,
+        is3D = true,
+        clip
+        {
+            file = media/sound/FM_Noon1EN_Bass.ogg,
+            distanceMin = 8,
+            distanceMax = 45,
+            reverbFactor = 0.72,
+            reverbMaxRange = 32,
         }
     }
     sound FM_Noon1EN_Far
@@ -746,6 +1101,8 @@ module Base
             file = media/sound/FM_Noon1EN_Far.ogg,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.88,
+            reverbMaxRange = 45,
         }
     }
     sound FM_Noon1_Radio
@@ -757,6 +1114,8 @@ module Base
             file = media/sound/FM_Noon1_Radio.ogg,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.68,
+            reverbMaxRange = 28,
         }
     }
     sound FM_Noon1_Tape
@@ -768,6 +1127,8 @@ module Base
             file = media/sound/FM_Noon1_Tape.ogg,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.68,
+            reverbMaxRange = 28,
         }
     }
     sound FM_Noon1_Stereo
@@ -779,6 +1140,21 @@ module Base
             file = media/sound/FM_Noon1_Stereo.ogg,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.68,
+            reverbMaxRange = 28,
+        }
+    }
+    sound FM_Noon1_Bass
+    {
+        category = RadioMagic,
+        is3D = true,
+        clip
+        {
+            file = media/sound/FM_Noon1_Bass.ogg,
+            distanceMin = 8,
+            distanceMax = 45,
+            reverbFactor = 0.72,
+            reverbMaxRange = 32,
         }
     }
     sound FM_Noon1_Far
@@ -790,6 +1166,8 @@ module Base
             file = media/sound/FM_Noon1_Far.ogg,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.88,
+            reverbMaxRange = 45,
         }
     }
     sound FM_Noon2EN_Radio
@@ -801,6 +1179,8 @@ module Base
             file = media/sound/FM_Noon2EN_Radio.ogg,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.68,
+            reverbMaxRange = 28,
         }
     }
     sound FM_Noon2EN_Tape
@@ -812,6 +1192,8 @@ module Base
             file = media/sound/FM_Noon2EN_Tape.ogg,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.68,
+            reverbMaxRange = 28,
         }
     }
     sound FM_Noon2EN_Stereo
@@ -823,6 +1205,21 @@ module Base
             file = media/sound/FM_Noon2EN_Stereo.ogg,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.68,
+            reverbMaxRange = 28,
+        }
+    }
+    sound FM_Noon2EN_Bass
+    {
+        category = RadioMagic,
+        is3D = true,
+        clip
+        {
+            file = media/sound/FM_Noon2EN_Bass.ogg,
+            distanceMin = 8,
+            distanceMax = 45,
+            reverbFactor = 0.72,
+            reverbMaxRange = 32,
         }
     }
     sound FM_Noon2EN_Far
@@ -834,6 +1231,8 @@ module Base
             file = media/sound/FM_Noon2EN_Far.ogg,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.88,
+            reverbMaxRange = 45,
         }
     }
     sound FM_Noon2_Radio
@@ -845,6 +1244,8 @@ module Base
             file = media/sound/FM_Noon2_Radio.ogg,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.68,
+            reverbMaxRange = 28,
         }
     }
     sound FM_Noon2_Tape
@@ -856,6 +1257,8 @@ module Base
             file = media/sound/FM_Noon2_Tape.ogg,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.68,
+            reverbMaxRange = 28,
         }
     }
     sound FM_Noon2_Stereo
@@ -867,6 +1270,21 @@ module Base
             file = media/sound/FM_Noon2_Stereo.ogg,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.68,
+            reverbMaxRange = 28,
+        }
+    }
+    sound FM_Noon2_Bass
+    {
+        category = RadioMagic,
+        is3D = true,
+        clip
+        {
+            file = media/sound/FM_Noon2_Bass.ogg,
+            distanceMin = 8,
+            distanceMax = 45,
+            reverbFactor = 0.72,
+            reverbMaxRange = 32,
         }
     }
     sound FM_Noon2_Far
@@ -878,6 +1296,8 @@ module Base
             file = media/sound/FM_Noon2_Far.ogg,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.88,
+            reverbMaxRange = 45,
         }
     }
 }

@@ -113,6 +113,130 @@ local function resolveFar(clipBase, track, mode, sound)
     return nil
 end
 
+local function resolveLayerSound(clipBase, track, mode)
+    local suffix = mode.suffix
+    local name
+    if clipBase then
+        name = suffix ~= "Clean" and (clipBase .. "_" .. suffix) or clipBase
+    else
+        name = "RM_" .. track .. "_" .. suffix
+    end
+    if mode.fallback then
+        local known = hasSound(name)
+        local missingBytes = known == nil and RadioMagicAudioBytes and not RadioMagicAudioBytes[name]
+        if known == false or missingBytes then
+            if clipBase then
+                name = clipBase .. "_" .. mode.fallback
+            else
+                name = "RM_" .. track .. "_" .. mode.fallback
+            end
+        end
+    end
+    return name
+end
+
+local DEFAULT_PROFILE = {
+    preset = "Radio",
+    gain = 1,
+    seal = 1,
+    bleed = 0.85,
+    glass = 0.75,
+    door = 0.60,
+    range = 1,
+    openTop = false,
+    reverb = "medium",
+    ox = 0,
+    oy = 0.5,
+    oz = 0.5,
+}
+
+function RM.profile(car)
+    if car and RadioMagicVehicleProfile then
+        return RadioMagicVehicleProfile(car) or DEFAULT_PROFILE
+    end
+    return DEFAULT_PROFILE
+end
+
+local function isPortableDeck(d)
+    return d and not d.car and not d.world and d.item and d.item.getFullType and d.item:getFullType() == "Base.RMDeck"
+end
+
+function RM.initDeckBattery(d)
+    if not isPortableDeck(d) then return end
+    if d.data.rmHasBattery == nil then
+        -- Existing/newly spawned portable decks start with a partial AA battery
+        -- so legacy saves do not break while draining normally during playback.
+        d.data.rmHasBattery = true
+        d.data.rmBattery = 0.75
+    end
+end
+
+function RM.deckHasPower(d)
+    if not isPortableDeck(d) then return true end
+    RM.initDeckBattery(d)
+    return d.data.rmHasBattery == true and (d.data.rmBattery or 0) > 0
+end
+
+local function readBatteryCharge(item)
+    if item.getCurrentUsesFloat then return item:getCurrentUsesFloat() end
+    if item.getUsedDelta then return item:getUsedDelta() end
+    return 1
+end
+
+local function writeBatteryCharge(item, charge)
+    if item.setUsedDelta then item:setUsedDelta(charge) end
+end
+
+function RM.insertBattery(d, batteryItem)
+    if not isPortableDeck(d) or not RM.access(d) or not batteryItem then return false end
+    RM.initDeckBattery(d)
+    if d.data.rmHasBattery then return false end
+    if not RM.carried(d.player, batteryItem) then return false end
+    local charge = math.max(0, math.min(1, readBatteryCharge(batteryItem)))
+    local bag = batteryItem:getContainer()
+    bag:Remove(batteryItem)
+    if bag:contains(batteryItem) then return false end
+    d.data.rmHasBattery = true
+    d.data.rmBattery = charge
+    return true
+end
+
+function RM.ejectBattery(d)
+    if not isPortableDeck(d) or not RM.access(d) then return false end
+    RM.initDeckBattery(d)
+    if not d.data.rmHasBattery then return false end
+    local item = d.player:getInventory():AddItem("Base.Battery")
+    if not item then return false end
+    RM.stop(d)
+    writeBatteryCharge(item, math.max(0, math.min(1, d.data.rmBattery or 0)))
+    d.data.rmHasBattery = false
+    d.data.rmBattery = 0
+    return true
+end
+
+local function isBrokenRadio(d)
+    if d and d.data and d.data.rmBroken then return true end
+    if d and d.world and d.world.getModData then
+        local md = d.world:getModData()
+        if md and md.rmBroken then return true end
+    end
+    return false
+end
+
+local function updateEmitterPos(s, tx, ty, tz, snap)
+    if not s.emitter or not s.emitter.setPos then return end
+    if snap or not s.posX then
+        s.posX, s.posY, s.posZ = tx, ty, tz
+    else
+        -- Smooth 3D tracking so opening a door/window or passing a car pans naturally.
+        local alpha = 0.25
+        s.posX = s.posX + (tx - s.posX) * alpha
+        s.posY = s.posY + (ty - s.posY) * alpha
+        s.posZ = s.posZ + (tz - s.posZ) * alpha
+    end
+    s.emitter:setPos(s.posX, s.posY, s.posZ)
+end
+
 -- In MP the disc remains in the authoritative inventory. A local tray is
 -- valid only while its owner carries the selected disc.
 function RM.data(player, item)
@@ -285,13 +409,13 @@ end
 
 -- Normalize distance by the volume-dependent reach, then crossfade
 -- toward the filtered layer without increasing total gain.
-function RM.levels(distance, volume, filtered)
-    local range = RMAcoustics.reach(volume)
+function RM.levels(distance, volume, filtered, rangeScale)
+    local range = RMAcoustics.reach(volume, rangeScale)
     if range == 0 then return 0, 0 end
-    local t = math.min(1, math.max(0, (distance-3)/(range*0.75-3)))
-    local mix = filtered and t*t*(3-2*t) or 0
-    local gain = volume * math.max(0, 1-distance/range)
-    return gain*(1-mix), gain*mix
+    local t = math.min(1, math.max(0, (distance - 3) / (range * 0.75 - 3)))
+    local mix = filtered and t * t * (3 - 2 * t) or 0
+    local gain = volume * math.max(0, 1 - distance / range)
+    return gain * (1 - mix), gain * mix
 end
 
 RM.seal = RMAcoustics.seal
@@ -299,11 +423,20 @@ RM.seal = RMAcoustics.seal
 local function mixLayers(s, gainFactor, outgoing)
     local d = s.device
     local meters = distance(d)
-    if not d.car and not d.world then
-        s.emitter:setPos(d.player:getX(), d.player:getY(), d.player:getZ())
-    end
+    local profile = s.profile or DEFAULT_PROFILE
     local volume = d.radio and d.radio:getDeviceVolume() or d.data.rmVolume / 10
     local outside = d.world ~= nil or (d.car ~= nil and d.player:getVehicle() ~= d.car)
+    local now = getTimestampMs()
+    local listenerCar = d.player:getVehicle()
+    local seal, carInfo = Env.cabin(d.car, now, profile)
+    s.seal = seal
+    s.carInfo = carInfo
+    if not d.car and not d.world then
+        updateEmitterPos(s, d.player:getX(), d.player:getY(), d.player:getZ(), true)
+    elseif d.car then
+        local tx, ty, tz = RMAcoustics.emitterTarget(d.car, profile, outside and carInfo or nil)
+        updateEmitterPos(s, tx, ty, tz, s.posX == nil or (outside ~= s.spatial))
+    end
     if outside ~= s.spatial then
         -- Change the existing channels together; never restart on entry/exit.
         s.emitter:set3D(s.near, outside)
@@ -312,33 +445,73 @@ local function mixLayers(s, gainFactor, outgoing)
         s.lastNear, s.lastFar = nil, nil
     end
     muteTuner(s)
-    local now = getTimestampMs()
-    local listenerCar = d.player:getVehicle()
-    local seal = Env.cabin(d.car, now)
-    s.seal = s.cabin and seal or nil
-    local near, far = RM.levels(meters, volume, s.far ~= nil)
-    near, far = near * gainFactor, far * gainFactor
+    local rangeScale = d.car and (profile.range or 1) or 1
+    local gainBias = d.car and (profile.gain or 1) or 1
+    local near, far = RM.levels(meters, volume, s.far ~= nil, rangeScale)
+    near, far = near * gainFactor * gainBias, far * gainFactor * gainBias
     local interior = 0
-    if outside and near+far > 0 then
-        -- Moving into the listener car attenuates only incoming sound;
-        -- the source and listener cabins are independent boundaries.
-        local receiver = Env.cabin(listenerCar, now)
-        local path = Env.barriers(s, now)
-        local gain = (1-0.55*seal)*(1-0.55*receiver)*path
-        local direct = (1-0.72*seal)*(1-0.72*receiver)*path
-        local muffled = s.far and near*(1-direct) or 0
-        near, far = (near-muffled)*gain, (far+muffled)*gain
-    elseif not outside and s.cabin then
-        interior = near*seal
-        near = near-interior
+    local emission = seal
+    if outside and near + far > 0 then
+        -- Moving into the listener car or house attenuates incoming sound;
+        -- source cabin, house barriers, and listener cabin are independent boundaries.
+        local lProfile = listenerCar and RM.profile(listenerCar) or nil
+        local receiver = Env.cabin(listenerCar, now, lProfile)
+        local path, barrierMuffle, zone = Env.barriers(s, now)
+        s.acousticZone = zone
+        local glassLoss = profile.glass or 0.75
+        local doorLoss = profile.door or 0.60
+        local bleedScale = 1
+        if carInfo and carInfo.doorOpen and carInfo.windowOpen then
+            -- Open door + open window vents the cabin cleanly outward.
+            bleedScale = 1.06
+        elseif carInfo and not carInfo.doorOpen and carInfo.windowOpen then
+            bleedScale = 0.94 + 0.10 * (profile.bleed or 0.85)
+        end
+        local srcAtten = 1 - (1 - doorLoss * 0.75) * seal
+        local dstAtten = 1 - 0.55 * receiver
+        local gain = math.max(0, srcAtten * dstAtten * path * bleedScale)
+        local srcDirect = 1 - (0.30 + 0.55 * glassLoss) * seal
+        local dstDirect = 1 - 0.72 * receiver
+        local airDirect = math.max(0, srcDirect * dstDirect * (1 - barrierMuffle))
+        local muffled = s.far and near * (1 - airDirect) or 0
+        near, far = (near - muffled) * gain, (far + muffled) * gain
+    elseif not outside and d.car then
+        s.acousticZone = (carInfo and carInfo.doorOpen) and "car_open"
+            or ((carInfo and carInfo.windowOpen) and "car_window" or "car_sealed")
+        if s.cabin then
+            interior = near * seal
+            near = near - interior
+        elseif s.far then
+            -- Keep sedans/coupes crisp inside; add subtle rear-cavity ambient tail only in large/metal shells.
+            local rv = profile.reverb
+            local roomMix = (rv == "large" and 0.06) or (rv == "metal" and 0.05) or 0
+            if roomMix > 0 and carInfo and (carInfo.doorOpen or carInfo.windowOpen) then
+                roomMix = roomMix * 0.4
+            end
+            if roomMix > 0 then
+                local bleed = near * roomMix * (0.4 + 0.6 * seal)
+                near, far = near - bleed, far + bleed
+            end
+        end
+    else
+        s.acousticZone = "carried"
     end
+    -- Clamp final per-handle volume safely so speaker gain boosts never clip past 1.0.
+    near = math.max(0, math.min(1, near))
+    far = math.max(0, math.min(1, far))
+    interior = math.max(0, math.min(1, interior))
     if s.cabin and interior ~= s.lastCabin then
         s.emitter:setVolume(s.cabin, interior)
         s.lastCabin = interior
     end
-    local emission = seal
-    if not d.car and not d.world then emission = Env.cabin(listenerCar, now) end
-    if not outgoing then Env.pulse(s, now, volume, emission) end
+    if not d.car and not d.world then
+        local lProfile = listenerCar and RM.profile(listenerCar) or nil
+        emission = Env.cabin(listenerCar, now, lProfile)
+    end
+    if not outgoing then
+        Env.pulse(s, now, volume, emission, rangeScale)
+        if Env.maybeDamage then Env.maybeDamage(s, now, volume) end
+    end
     if near ~= s.lastNear then s.emitter:setVolume(s.near, near) end
     if s.far and far ~= s.lastFar then s.emitter:setVolume(s.far, far) end
     s.lastNear, s.lastFar, s.distance = near, far, meters
@@ -378,21 +551,21 @@ end
 local function play(d, remote, station, outgoing, fadeMs, programme)
     local track = station and RadioMagicTracks[station.index] or d.data.rmCD
     if not track or not RM.hasTrack(track) or (not remote and not station and not RM.access(d)) then return false end
+    if isBrokenRadio(d) then return false end
+    if not remote and not RM.deckHasPower(d) then return false end
     if not outgoing and sessions[d.item] and (remote or sessions[d.item].remote) then return false end
     if d.radio and (not d.radio:getIsTurnedOn() or d.radio:hasMedia()) then return false end
     if not outgoing then RM.stop(d) end
-    local source = d.world or d.player
-    local emitter = d.car and d.car:getEmitter() or getWorld():getFreeEmitter(source:getX(), source:getY(), source:getZ())
+    local profile = d.car and RM.profile(d.car) or DEFAULT_PROFILE
+    local source = d.car or d.world or d.player
+    -- Use a dedicated free world emitter for vehicles so directional 3D panning
+    -- tracks open doors/windows without interfering with engine/siren sounds.
+    local emitter = getWorld():getFreeEmitter(source:getX(), source:getY(), source:getZ())
     local mode = RM.mode(d)
     local clip = station and station.clip
     local clipBase = clip
     if clipBase and getText("UI_RadioMagic_Language") ~= "ES" then clipBase = clipBase .. "EN" end
-    local sound
-    if clipBase then
-        sound = mode.suffix ~= "Clean" and (clipBase .. "_" .. mode.suffix) or clipBase
-    else
-        sound = "RM_" .. track .. "_" .. mode.suffix
-    end
+    local sound = resolveLayerSound(clipBase, track, mode)
     -- Keep one channel in LowCPU mode without swapping to Cabin (avoids double FMOD RAM).
     local lowCPU = not (SandboxVars and SandboxVars.RadioMagic and SandboxVars.RadioMagic.LowCPU == false)
     local single = lowCPU or (station and RadioMagicFM.singleLayer == true)
@@ -416,7 +589,16 @@ local function play(d, remote, station, outgoing, fadeMs, programme)
         print("Radio Magic: missing sound " .. sound)
         return false
     end
-    local s = {device=d, emitter=emitter, near=near, mode=mode, remote=remote, station=station}
+    local s = {
+        device = d,
+        emitter = emitter,
+        near = near,
+        mode = mode,
+        profile = profile,
+        remote = remote,
+        station = station,
+        lastWorldHours = getGameTime and getGameTime():getWorldAgeHours() or nil,
+    }
     if (d.car or d.world) and mode.distanceEQ and not single then
         local farName = resolveFar(clipBase, track, mode, sound)
         if farName then
@@ -748,7 +930,7 @@ local function preloadNext(s, cfg, now)
     local remaining = s.duration - s.elapsed
     if remaining <= fadeMs + 150 or remaining > fadeMs + 2400 then return end
     local mode = s.mode
-    local base = "RM_" .. nextId .. "_" .. mode.suffix
+    local base = resolveLayerSound(nil, nextId, mode)
     local candidates = { base }
     if (d.car or d.world) and mode.distanceEQ then
         local farName = resolveFar(nil, nextId, mode, base)
@@ -772,7 +954,7 @@ local function updateReceiver(state, now)
     local radio = d.radio
     local cfg = RadioMagicFM
     local active = sessions[d.item]
-    local connected = not d.player:isDead() and attached(d)
+    local connected = not d.player:isDead() and attached(d) and not isBrokenRadio(d)
     local tuned = connected and radio:getIsTurnedOn() and not radio:hasMedia()
         and radio:getChannel() == cfg.channel and #RadioMagicTracks > 0
     if not tuned then
@@ -798,7 +980,8 @@ local function updateReceiver(state, now)
         if not state.control and (d.player:getVehicle() ~= d.car or (driver and driver ~= d.player)) then return end
     end
     -- Let a loaded vehicle finish its song. Avoid cold loads beyond audible range.
-    if distance(d) >= RMAcoustics.reach(radio:getDeviceVolume()) then return end
+    local rangeScale = d.car and (RM.profile(d.car).range or 1) or 1
+    if distance(d) >= RMAcoustics.reach(radio:getDeviceVolume(), rangeScale) then return end
     if state.ready and now < state.ready then
         local fm = radio:getEmitter()
         if fm then
@@ -874,7 +1057,18 @@ Events.OnPlayerUpdate.Add(function(player)
                 d.data.disc, d.data.rmCD = nil, nil
                 valid = false
             end
+            if isBrokenRadio(d) then valid = false end
             if d.radio then valid = valid and d.radio:getIsTurnedOn() and not d.radio:hasMedia() end
+            if not s.remote and isPortableDeck(d) then
+                local nowHours = getGameTime and getGameTime():getWorldAgeHours()
+                if nowHours and s.lastWorldHours and nowHours > s.lastWorldHours then
+                    local elapsedMin = (nowHours - s.lastWorldHours) * 60
+                    RM.initDeckBattery(d)
+                    d.data.rmBattery = math.max(0, (d.data.rmBattery or 0) - 0.0003 * elapsedMin)
+                end
+                s.lastWorldHours = nowHours
+                valid = valid and RM.deckHasPower(d)
+            end
             if d.car then
                 valid = valid and d.car:getSquare() and d.part:getInventoryItem() == d.item
             elseif d.world then
@@ -896,6 +1090,10 @@ Events.OnPlayerUpdate.Add(function(player)
                 end
                 -- Keep timing and heartbeats accurate even when mixing less often.
                 local now = getTimestampMs()
+                if s.remote and d.car and s.spatial then
+                    local tx, ty, tz = RMAcoustics.emitterTarget(d.car, s.profile or DEFAULT_PROFILE, s.carInfo)
+                    updateEmitterPos(s, tx, ty, tz, false)
+                end
                 if not s.remote or s.outgoing or not s.spatial or player:getVehicle() == d.car
                     or not s.nextMix or now >= s.nextMix then
                     updateMix(s)

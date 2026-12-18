@@ -78,6 +78,9 @@ local function emitter()
         self[self.n]={name=name}
         return self.n
     end
+    function e:playSoundImpl(name,loop,parent)
+        return self:playSound(name)
+    end
     function e:isPlaying(h) return self[h]~=nil end
     function e:stopSound(h) self.netStops=self.netStops+1 self[h]=nil end
     function e:stopSoundLocal(h) self.localStops=self.localStops+1 self[h]=nil end
@@ -100,8 +103,12 @@ local player,car=source(),source()
 local frameMs = 0
 local saved, hour, day = {}, 9, 0
 function player:getModData() return saved end
-function getGameTime() return {getRealworldSecondsSinceLastUpdate=function() return frameMs/1000 end,getTimeOfDay=function() return hour end, getWorldAgeHours=function() return day*24+hour end} end
-function getWorld() return {getFreeEmitter=function() return player.audio end} end
+local function getGameTime() return {getRealworldSecondsSinceLastUpdate=function() return frameMs/1000 end,getTimeOfDay=function() return hour end, getWorldAgeHours=function() return day*24+hour end} end
+_G.getGameTime = getGameTime
+function getWorld() return {getFreeEmitter=function(self, x, y, z)
+    if car and car.activeForMock and math.abs((x or 0) - car.x) < 3 then return car.audio end
+    return player.audio
+end} end
 function player:getInventory() return bag end
 function player:isDead() return false end
 function player:isEquipped() return false end
@@ -119,6 +126,12 @@ assert(RM.insert(d,disc) and not bag:contains(disc))
 assert(not RM.insert(d,disc))
 assert(RM.play(d))
 assert(#noises==1 and noises[1].r==13)
+-- Normal battery drain on Base.RMDeck over game-time hours.
+assert(d.data.rmHasBattery == true and math.abs(d.data.rmBattery - 0.75) < 1e-6)
+hour = hour + 10
+hooks.OnPlayerUpdate(player)
+assert(math.abs(d.data.rmBattery - 0.57) < 1e-6)
+hour = 9
 clock=clock+4000
 noiseOpt:setValue(false)
 hooks.OnPlayerUpdate(player)
@@ -133,9 +146,13 @@ hooks.OnPlayerUpdate(player)
 assert(not RM.session(d) and not RM.eject(d))
 deck.container=bag
 assert(RM.eject(d) and not RM.eject(d))
+dofile("mods/RadioMagicAnalog/42/media/lua/shared/RMVehicleProfiles.lua")
+package.loaded.RMVehicleProfiles = true
 dofile("mods/RadioMagicAnalog/42/media/lua/client/RMAnalog.lua")
 local option=PZAPI.ModOptions:getOptions("RadioMagicAnalog"):getOption("Preset")
-assert(option:getValue()==4 and #option.values==5)
+assert(option:getValue()==4 and #option.values==6)
+assert(PZAPI.ModOptions:getOptions("RadioMagic"):getOption("ZombieDestroyVehicles"):getValue()==false)
+assert(PZAPI.ModOptions:getOptions("RadioMagic"):getOption("ZombieDestroyRadios"):getValue()==false)
 local function glass()
     local w={delta=0}
     function w:isOpen() return self.delta==1 end
@@ -183,11 +200,20 @@ part.radio.fm={setVolumeAll=function(self,v) self.volume=v end}
 function part:getInventoryItem() return self.item end
 function part:getDeviceData() return self.radio end
 player.car=car
-function car:getScript() return {getFullName=function() return car.model or "Base.CarNormal" end} end
+-- Baseline math tests use a neutral unit profile (gain=1, seal=1, range=1).
+car.model = "Base.NeutralTestCar"
+RadioMagicOverrides["Base.NeutralTestCar"] = {
+    preset="Radio", gain=1, seal=1, bleed=1, glass=0.763636, door=0.60, range=1, openTop=false, reverb="medium", ox=0, oy=0.5, oz=0.5
+}
+function car:getScript() return {getFullName=function() return car.model or "Base.NeutralTestCar" end} end
 local v=RM.device(player,part.item,part)
 assert(RM.insert(v,bag:getFirstTypeRecurse(kind)))
 assert(not RM.play(v))
 part.radio.on=true
+-- Leave car when standing at x=0 -> must pick car.audio via free emitter in mock
+local prevGetWorld = getWorld
+car.activeForMock = true
+function getWorld() return {getFreeEmitter=function() return car.audio end} end
 assert(RM.play(v))
 local e=car.audio
 assert(#noises==2 and noises[2].r==14)
@@ -204,6 +230,7 @@ function other:getPartById() return nil end
 other.parts={glass(),glass()}
 other.getPartCount=car.getPartCount
 other.getPartByIndex=car.getPartByIndex
+other.getScript=car.getScript
 player.car=other
 clock=clock+4000
 hooks.OnPlayerUpdate(player)
@@ -298,6 +325,8 @@ assert(RM.eject(v) and not RM.eject(v))
 assert(#noises==5)
 print("OK two cabins, 5-layer shared Far, legacy 10-layer fallback, LowCPU no-Cabin")
 print("OK loot, CD slot, power, volume, 3D mix, return, eject")
+RadioMagicOverrides["Base.NeutralTestCar"] = nil
+car.model = nil
 
 -- Run actual controls against lightweight PZ widgets.
 for _,name in ipairs({"RMPlayer","RadioCom/ISRadioWindow","RadioCom/RadioWindowModules/RWMPanel","ISUI/ISComboBox","ISUI/ISButton"}) do
@@ -393,18 +422,49 @@ print("OK portable window and vehicle radio controls")
 option:setValue(4)
 car.model="Base.ModernCar"
 assert(RM.mode(v).suffix=="Stereo")
+car.model="Base.SportsCar"
+assert(RM.mode(v).suffix=="Bass")
+car.model="Base.04vwTouran"
+assert(RM.mode(v).suffix=="Bass")
+car.model="Base.92nissanGTR"
+assert(RM.mode(v).suffix=="Bass")
+car.model="Base.91lexusLS400"
+assert(RM.mode(v).suffix=="Bass")
+car.model="Base.63beetle"
+assert(RM.mode(v).suffix=="Radio")
 car.model="Base.85clubMan"
+assert(RM.mode(v).suffix=="Radio" and RM.profile(car).openTop==true)
+car.model="Base.85unknownSedan"
 assert(RM.mode(v).suffix=="Radio")
 DAMN={vehicleIsManaged=function(_,key) return key==car.model end}
 assert(RM.mode(v).suffix=="Tape")
 car.model="Base.92example"
 assert(RM.mode(v).suffix=="Stereo")
+car.model="Base.04futureCoupe"
+assert(RM.mode(v).suffix=="Bass")
 RadioMagicOverrides[car.model]="Clean"
 assert(RM.mode(v).suffix=="Clean")
+RadioMagicOverrides["Base.ModernCar"]={ preset="Bass", gain=1.12, range=1.20 }
+car.model="Base.ModernCar"
+assert(RM.mode(v).suffix=="Bass" and RM.profile(car).gain==1.12)
+RadioMagicOverrides["Base.ModernCar"]=nil
 DAMN=nil
 car.model="Base.ModernCarCustom"
 assert(RM.mode(v).suffix=="Radio")
 car.model="Base.ModernCar"
+-- Verify all 152 base + 343 KI5 entries resolve cleanly.
+local baseCount, ki5Count = 0, 0
+for k, p in pairs(RMVehicleProfiles.BASE) do
+    assert(p.preset=="Radio" or p.preset=="Tape" or p.preset=="Stereo" or p.preset=="Bass", k)
+    assert(p.gain >= 0.7 and p.gain <= 1.3 and p.range >= 0.7 and p.range <= 1.35, k)
+    baseCount = baseCount + 1
+end
+for k, p in pairs(RMVehicleProfiles.KI5) do
+    assert(p.preset=="Radio" or p.preset=="Tape" or p.preset=="Stereo" or p.preset=="Bass", k)
+    assert(p.gain >= 0.7 and p.gain <= 1.3 and p.range >= 0.7 and p.range <= 1.35, k)
+    ki5Count = ki5Count + 1
+end
+assert(baseCount==152 and ki5Count>=340)
 local function tick(ms)
     frameMs=ms
     clock=clock+ms
@@ -477,7 +537,8 @@ assert(incoming.lastNear==0 and not incoming.cabin)
 tick(2000)
 local function gain(s) return s.lastNear+s.lastFar+(s.lastCabin or 0) end
 assert(math.abs(gain(incoming)-gain(outgoing))<0.001)
-assert(math.abs(gain(incoming)^2+gain(outgoing)^2-part.radio.volume^2)<0.001)
+local effVol = part.radio.volume * RM.profile(car).gain
+assert(math.abs(gain(incoming)^2+gain(outgoing)^2-effVol^2)<0.001)
 tick(2000)
 assert(not incoming.outgoing and not e[outgoing.near] and not e[outgoing.far])
 tick(16000)
@@ -542,6 +603,7 @@ part.radio.channel=89400
 tick(200)
 assert(not RM.session(v))
 
+getWorld = prevGetWorld
 local desk=source()
 desk.x=player.x
 desk.data={}
@@ -1015,3 +1077,97 @@ local srvStats = RadioMagicServerStats()
 assert(srvStats and srvStats.sessions == 0 and srvStats.listeners == 0 and srvStats.peakMs >= 0)
 dbgFlag = false
 print("OK two cars, audible radius, grace, handover, idle release and server debug stats")
+
+-- New test suite: directional 3D emitter target, house vs car acoustics,
+-- opt-in zombie damage (vehicles & world radios), and portable deck battery swap.
+local areaMap = {
+    SeatFrontLeft = { getX=function() return 10 - 0.8 end, getY=function() return 0 end },
+    SeatFrontRight = { getX=function() return 10 + 0.8 end, getY=function() return 0 end },
+}
+local dirCar = source()
+dirCar.x = 10
+function dirCar:getAreaCenter(name) return areaMap[name] end
+local tx, ty = RMAcoustics.emitterTarget(dirCar, { oy=0.5 }, { openAreas={"SeatFrontLeft"} })
+assert(math.abs(tx - 9.2) < 1e-6 and ty == 0)
+local tx2 = RMAcoustics.emitterTarget(dirCar, { oy=0.5 }, { openAreas={"SeatFrontRight"} })
+assert(math.abs(tx2 - 10.8) < 1e-6)
+local tx3 = RMAcoustics.emitterTarget(dirCar, { oy=0.5 }, { openAreas={} })
+assert(tx3 == 10)
+
+-- House vs outside detailed trace: wall < closed door < closed window < closed door + open window < open window < open door
+square.wall, square.door, square.closed, square.window = true, nil, nil, nil
+local dWall = env.traceDetailed(cell, 0, 0, 0, 1, 0)
+square.wall, square.door, square.closed = false, true, true
+local dCDoor = env.traceDetailed(cell, 0, 0, 0, 1, 0)
+square.door, square.closed, square.window = nil, nil, { isOpen=function() return false end, isSmashed=function() return false end, isDestroyed=function() return false end }
+local dCWin = env.traceDetailed(cell, 0, 0, 0, 1, 0)
+square.window = { isOpen=function() return true end }
+local dOWin = env.traceDetailed(cell, 0, 0, 0, 1, 0)
+square.window, square.door, square.closed = nil, true, false
+local dODoor = env.traceDetailed(cell, 0, 0, 0, 1, 0)
+square.door, square.closed, square.window = nil, nil, nil
+assert(dWall.gain < dCDoor.gain and dCDoor.gain < dCWin.gain and dCWin.gain < dOWin.gain and dOWin.gain < dODoor.gain)
+assert(dWall.muffle > dCDoor.muffle and dCDoor.muffle > dCWin.muffle and dCWin.muffle > dOWin.muffle)
+
+-- Zombie damage: opt-in only, damages outer car part & world radio until shut off/broken.
+local fakeZombie = { x=10.5, y=0.5, isZombie=function() return true end, isDead=function() return false end, getX=function(s) return s.x end, getY=function(s) return s.y end }
+local zList = { size=function() return 1 end, get=function() return fakeZombie end }
+local origGetCell = getCell
+function getCell() return { getGridSquare=function() return { getMovingObjects=function() return zList end } end } end
+local dmgPart = { cond=50, getCondition=function(s) return s.cond end, setCondition=function(s,v) s.cond=v end, getWindow=function() return { setIsDestroyed=function(s,b) s.broken=b end, isDestroyed=function(s) return s.broken==true end } end }
+local dmgCar = source()
+dmgCar.x = 10
+function dmgCar:getPartById(id) if id=="WindowFrontLeft" then return dmgPart end end
+local dmgMap = {}
+assert(RMAcoustics.damageNearbyVehicle(dmgCar, 5000, dmgMap, "car1", 0.1) == false) -- too quiet
+assert(RMAcoustics.damageNearbyVehicle(dmgCar, 5000, dmgMap, "car1", 0.8) == true)
+assert(dmgPart.cond < 50)
+local afterFirst = dmgPart.cond
+assert(RMAcoustics.damageNearbyVehicle(dmgCar, 6000, dmgMap, "car1", 0.8) == false) -- cooldown
+assert(dmgPart.cond == afterFirst)
+local worldObj = source()
+worldObj.x = 10
+worldObj.md = {}
+function worldObj:getModData() return self.md end
+local wRadio = { on=true, setIsTurnedOn=function(s,b) s.on=b end }
+local wItem = { md=worldObj.md, cond=10, getModData=function(s) return s.md end, setCondition=function(s,c) s.cond=c end }
+local wt = 5000
+for _ = 1, 20 do
+    RMAcoustics.damageNearbyWorldRadio(worldObj, wItem, wRadio, wt, dmgMap, "w1", 0.9)
+    wt = wt + 5000
+end
+assert(wRadio.on == false and worldObj.md.rmBroken == true and worldObj.md.rmDeviceHP == 0 and wItem.cond == 0)
+getCell = origGetCell
+-- Portable deck battery eject/insert round trip
+local swapDeck = bag:AddItem("Base.RMDeck")
+local sd = RM.device(player, swapDeck)
+RM.initDeckBattery(sd)
+sd.data.rmBattery = 0.42
+assert(RM.ejectBattery(sd) and sd.data.rmHasBattery == false and not RM.deckHasPower(sd))
+local batItem = bag:getFirstTypeRecurse("Base.Battery")
+assert(batItem)
+function batItem:getCurrentUsesFloat() return 0.9 end
+assert(RM.insertBattery(sd, batItem) and math.abs(sd.data.rmBattery - 0.9) < 1e-6 and RM.deckHasPower(sd))
+print("OK 3D emitter openings, house-vs-car acoustics, zombie damage opt-in, deck battery swap")
+-- Test Bass -> Stereo fallback for legacy album packs missing _Bass.
+local prevOnline = online
+online = false
+car.activeForMock = true
+local prevGW2 = getWorld
+function getWorld() return {getFreeEmitter=function() return car.audio end} end
+option:setValue(6)
+assert(RM.mode(v).suffix=="Bass")
+local oldSounds = { ["RM_"..RadioMagicTracks[1].."_Stereo"]=true, ["RM_"..RadioMagicTracks[1].."_Far"]=true }
+GameSounds = { isKnownSound = function(name) return oldSounds[name]==true end }
+part.radio.on=true
+player.car=car
+local fbDisc = bag:getFirstTypeRecurse(kind) or bag:AddItem(kind)
+assert(RM.insert(v, fbDisc))
+assert(RM.play(v))
+assert(car.audio[RM.session(v).near].name=="RM_"..RadioMagicTracks[1].."_Stereo")
+assert(RM.eject(v))
+GameSounds = nil
+option:setValue(4)
+getWorld = prevGW2
+online = prevOnline
+print("OK Bass -> Stereo fallback for legacy album packs")

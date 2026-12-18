@@ -5,6 +5,7 @@ require "RMAcoustics"
 -- paths or recipient lists from clients.
 local active = {}
 local lastPulse = {}
+local lastDamage = {}
 local graceMs = 3000
 local continuation = {}
 
@@ -419,6 +420,7 @@ Events.OnTick.Add(function()
         if now > entry.expires then continuation[id] = nil end
     end
     for id,at in pairs(lastPulse) do if now >= at then lastPulse[id] = nil end end
+    for id,at in pairs(lastDamage) do if now - at >= 60000 then lastDamage[id] = nil end end
     for pid,ps in pairs(playerState) do
         if now - ps.seen >= STATE_TTL_MS then playerState[pid] = nil end
     end
@@ -435,6 +437,9 @@ Events.OnTick.Add(function()
             finish(id)
         else
             pulse(entry, now, volume)
+            if RMAcoustics.serverDestroyVehicles() then
+                RMAcoustics.damageNearbyVehicle(entry.car, now, lastDamage, id, volume)
+            end
         end
     end
     if t0 then

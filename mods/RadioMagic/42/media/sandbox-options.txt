@@ -8,6 +8,22 @@ option RadioMagic.ZombieAttraction
     translation = RadioMagic_ZombieAttraction,
 }
 
+option RadioMagic.ZombieDestroyVehicles
+{
+    type = boolean,
+    default = false,
+    page = RadioMagic,
+    translation = RadioMagic_ZombieDestroyVehicles,
+}
+
+option RadioMagic.ZombieDestroyRadios
+{
+    type = boolean,
+    default = false,
+    page = RadioMagic,
+    translation = RadioMagic_ZombieDestroyRadios,
+}
+
 option RadioMagic.LowCPU
 {
     type = boolean,

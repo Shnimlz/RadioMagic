@@ -28,8 +28,9 @@ function Panel:createChildren()
     if self.portable then
         self.less = button(0, 3, 36, "-", Panel.volume)
         self.more = button(w-36, 3, 36, "+", Panel.volume)
+        self.battery = button(0, 5, w, getText("UI_RadioMagic_EjectBattery"), Panel.toggleBattery)
     end
-    self:setHeight(14 + row*(self.portable and 5 or 4))
+    self:setHeight(14 + row*(self.portable and 6 or 4))
 end
 
 function Panel:clear()
@@ -92,6 +93,19 @@ function Panel:volume(button)
     d.data.rmVolume = math.max(0, math.min(10, d.data.rmVolume + delta))
 end
 
+function Panel:toggleBattery()
+    local d = self.source
+    if not d or not self.portable or not RM.access(d) then return end
+    RM.initDeckBattery(d)
+    if d.data.rmHasBattery then
+        RM.ejectBattery(d)
+    else
+        local bat = d.player:getInventory():getFirstTypeRecurse("Base.Battery")
+        if bat then RM.insertBattery(d, bat) end
+    end
+    self:sync()
+end
+
 function Panel:sync()
     local d = self.source
     local access = RM.access(d)
@@ -110,11 +124,25 @@ function Panel:sync()
         return
     end
     local power = not d.radio or d.radio:getIsTurnedOn()
+    local deckPowered = not self.portable or RM.deckHasPower(d)
+    local broken = (d.data and d.data.rmBroken) or (d.world and d.world.getModData and d.world:getModData().rmBroken)
+    if self.portable and self.battery then
+        RM.initDeckBattery(d)
+        if d.data.rmHasBattery then
+            local pct = math.floor((d.data.rmBattery or 0) * 100 + 0.5)
+            self.battery:setTitle(getText("UI_RadioMagic_EjectBattery") .. " (" .. pct .. "%)")
+            self.battery:setEnable(access)
+        else
+            local hasSpare = d.player:getInventory():getFirstTypeRecurse("Base.Battery") ~= nil
+            self.battery:setTitle(getText("UI_RadioMagic_InsertBattery"))
+            self.battery:setEnable(access and hasSpare)
+        end
+    end
     self.slot:setTitle(self.loaded and getText("UI_RadioMagic_Eject") or getText("UI_RadioMagic_Insert"))
     self.slot:setEnable(access and (self.loaded ~= nil or self.list:getOptionData(self.list.selected) ~= nil))
     local occupied = d.radio and d.radio:hasMedia()
     if occupied then self.slot:setEnable(false) end
-    self.play:setEnable(access and power and self.loaded ~= nil and not occupied)
+    self.play:setEnable(access and power and deckPowered and not broken and self.loaded ~= nil and not occupied)
     if d.car then
         self.play:setTitle(RM.playingCD(d) and getText("UI_RadioMagic_Return") or getText("UI_RadioMagic_PlayCD"))
     else
@@ -138,7 +166,13 @@ function Panel:render()
     if not d then return end
     local eq = "EQ   /   " .. RM.mode(d).label
     local current = RM.session(d)
-    if current and current.seal and not current.spatial then
+    if d.car and RM.profile then
+        local prof = RM.profile(d.car)
+        if prof and prof.era and prof.era ~= "default" then
+            eq = eq .. " (" .. prof.era .. ")"
+        end
+    end
+    if current and current.seal and d.car and not current.spatial then
         eq = eq .. "   /   " .. getText("UI_RadioMagic_Cabin") .. " " .. math.floor(current.seal*100+0.5) .. "%"
     end
     self:drawTextCentre(eq, self.width/2, 10+row*2, 0.86, 0.86, 0.86, 1, UIFont.Small)
@@ -152,8 +186,13 @@ function Panel:render()
         y = y + row
     end
     local s = RM.session(d)
+    local broken = (d.data and d.data.rmBroken) or (d.world and d.world.getModData and d.world:getModData().rmBroken)
     local status = self.loaded and getText("UI_RadioMagic_Ready") or getText("UI_RadioMagic_Select")
-    if s and s.station then
+    if broken then
+        status = getText("UI_RadioMagic_Broken")
+    elseif self.portable and not RM.deckHasPower(d) then
+        status = getText("UI_RadioMagic_NoBattery")
+    elseif s and s.station then
         status = string.format("%.1f FM   /   %d%%   /   %d %s", RadioMagicFM.channel/1000, math.floor(100*(s.lastNear+s.lastFar+(s.lastCabin or 0))+0.5), math.floor(s.distance), getText("UI_RadioMagic_Tiles"))
     elseif s then
         status = string.format("CD   /   %d%%   /   %d %s", math.floor(100*(s.lastNear+s.lastFar+(s.lastCabin or 0))+0.5), math.floor(s.distance), getText("UI_RadioMagic_Tiles"))

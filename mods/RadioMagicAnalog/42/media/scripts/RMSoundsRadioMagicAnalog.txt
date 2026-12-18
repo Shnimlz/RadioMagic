@@ -9,6 +9,8 @@ module Base
             file = media/sound/RM_D01_Radio.wav,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.68,
+            reverbMaxRange = 28,
         }
     }
     sound RM_D01_Tape
@@ -20,6 +22,8 @@ module Base
             file = media/sound/RM_D01_Tape.ogg,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.68,
+            reverbMaxRange = 28,
         }
     }
     sound RM_D01_Far
@@ -31,6 +35,8 @@ module Base
             file = media/sound/RM_D01_Far.wav,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.88,
+            reverbMaxRange = 45,
         }
     }
     sound RM_D01_Stereo
@@ -42,6 +48,21 @@ module Base
             file = media/sound/RM_D01_Stereo.ogg,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.68,
+            reverbMaxRange = 28,
+        }
+    }
+    sound RM_D01_Bass
+    {
+        category = RadioMagic,
+        is3D = true,
+        clip
+        {
+            file = media/sound/RM_D01_Bass.ogg,
+            distanceMin = 8,
+            distanceMax = 45,
+            reverbFactor = 0.72,
+            reverbMaxRange = 32,
         }
     }
     sound RM_D02_Radio
@@ -53,6 +74,8 @@ module Base
             file = media/sound/RM_D02_Radio.wav,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.68,
+            reverbMaxRange = 28,
         }
     }
     sound RM_D02_Tape
@@ -64,6 +87,8 @@ module Base
             file = media/sound/RM_D02_Tape.ogg,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.68,
+            reverbMaxRange = 28,
         }
     }
     sound RM_D02_Far
@@ -75,6 +100,8 @@ module Base
             file = media/sound/RM_D02_Far.wav,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.88,
+            reverbMaxRange = 45,
         }
     }
     sound RM_D02_Stereo
@@ -86,6 +113,21 @@ module Base
             file = media/sound/RM_D02_Stereo.ogg,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.68,
+            reverbMaxRange = 28,
+        }
+    }
+    sound RM_D02_Bass
+    {
+        category = RadioMagic,
+        is3D = true,
+        clip
+        {
+            file = media/sound/RM_D02_Bass.ogg,
+            distanceMin = 8,
+            distanceMax = 45,
+            reverbFactor = 0.72,
+            reverbMaxRange = 32,
         }
     }
     sound RM_D03_Radio
@@ -97,6 +139,8 @@ module Base
             file = media/sound/RM_D03_Radio.wav,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.68,
+            reverbMaxRange = 28,
         }
     }
     sound RM_D03_Tape
@@ -108,6 +152,8 @@ module Base
             file = media/sound/RM_D03_Tape.ogg,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.68,
+            reverbMaxRange = 28,
         }
     }
     sound RM_D03_Far
@@ -119,6 +165,8 @@ module Base
             file = media/sound/RM_D03_Far.wav,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.88,
+            reverbMaxRange = 45,
         }
     }
     sound RM_D03_Stereo
@@ -130,6 +178,21 @@ module Base
             file = media/sound/RM_D03_Stereo.ogg,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.68,
+            reverbMaxRange = 28,
+        }
+    }
+    sound RM_D03_Bass
+    {
+        category = RadioMagic,
+        is3D = true,
+        clip
+        {
+            file = media/sound/RM_D03_Bass.ogg,
+            distanceMin = 8,
+            distanceMax = 45,
+            reverbFactor = 0.72,
+            reverbMaxRange = 32,
         }
     }
     sound RM_D04_Radio
@@ -141,6 +204,8 @@ module Base
             file = media/sound/RM_D04_Radio.wav,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.68,
+            reverbMaxRange = 28,
         }
     }
     sound RM_D04_Tape
@@ -152,6 +217,8 @@ module Base
             file = media/sound/RM_D04_Tape.ogg,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.68,
+            reverbMaxRange = 28,
         }
     }
     sound RM_D04_Far
@@ -163,6 +230,8 @@ module Base
             file = media/sound/RM_D04_Far.wav,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.88,
+            reverbMaxRange = 45,
         }
     }
     sound RM_D04_Stereo
@@ -174,6 +243,21 @@ module Base
             file = media/sound/RM_D04_Stereo.ogg,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.68,
+            reverbMaxRange = 28,
+        }
+    }
+    sound RM_D04_Bass
+    {
+        category = RadioMagic,
+        is3D = true,
+        clip
+        {
+            file = media/sound/RM_D04_Bass.ogg,
+            distanceMin = 8,
+            distanceMax = 45,
+            reverbFactor = 0.72,
+            reverbMaxRange = 32,
         }
     }
     sound RM_D05_Radio
@@ -185,6 +269,8 @@ module Base
             file = media/sound/RM_D05_Radio.wav,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.68,
+            reverbMaxRange = 28,
         }
     }
     sound RM_D05_Tape
@@ -196,6 +282,8 @@ module Base
             file = media/sound/RM_D05_Tape.ogg,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.68,
+            reverbMaxRange = 28,
         }
     }
     sound RM_D05_Far
@@ -207,6 +295,8 @@ module Base
             file = media/sound/RM_D05_Far.wav,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.88,
+            reverbMaxRange = 45,
         }
     }
     sound RM_D05_Stereo
@@ -218,6 +308,21 @@ module Base
             file = media/sound/RM_D05_Stereo.ogg,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = 0.68,
+            reverbMaxRange = 28,
+        }
+    }
+    sound RM_D05_Bass
+    {
+        category = RadioMagic,
+        is3D = true,
+        clip
+        {
+            file = media/sound/RM_D05_Bass.ogg,
+            distanceMin = 8,
+            distanceMax = 45,
+            reverbFactor = 0.72,
+            reverbMaxRange = 32,
         }
     }
 }

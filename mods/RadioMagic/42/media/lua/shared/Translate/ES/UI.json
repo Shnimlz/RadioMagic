@@ -2,6 +2,10 @@
   "UI_RadioMagic_Main": "Radio Magic",
   "UI_RadioMagic_Noise": "La música atrae zombis",
   "UI_RadioMagic_NoiseHelp": "Controla el ruido adicional de los CD. En multijugador decide el servidor. No modifica los sonidos del juego base.",
+  "UI_RadioMagic_DestroyVehicles": "Los zombis dañan vehículos ruidosos",
+  "UI_RadioMagic_DestroyVehiclesHelp": "Los zombis atraídos por música fuerte en el auto golpean puertas, ventanas y la radio hasta apagarla. En MP decide el servidor.",
+  "UI_RadioMagic_DestroyRadios": "Los zombis destruyen radios ruidosas",
+  "UI_RadioMagic_DestroyRadiosHelp": "Los zombis atraídos por una radio colocada a volumen alto la dañan hasta apagarla y romperla. En MP decide el servidor.",
   "UI_RadioMagic_Insert": "Insertar CD",
   "UI_RadioMagic_Empty": "Sin CD",
   "UI_RadioMagic_Shared": "CD compartido",
@@ -22,5 +26,10 @@
   "UI_RadioMagic_Tiles": "casillas",
   "UI_RadioMagic_Language": "ES",
   "UI_RadioMagic_NoMusic": "Sin música · Activa un pack",
-  "UI_RadioMagic_Missing": "Falta el pack"
+  "UI_RadioMagic_Missing": "Falta el pack",
+  "UI_RadioMagic_Battery": "Pila",
+  "UI_RadioMagic_NoBattery": "Sin pila",
+  "UI_RadioMagic_InsertBattery": "Pila +",
+  "UI_RadioMagic_EjectBattery": "Pila -",
+  "UI_RadioMagic_Broken": "Rota por zombis"
 }

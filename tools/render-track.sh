@@ -22,7 +22,7 @@ encode() {
         Tape)
             if [[ $profile == compact ]]; then rate=24000; quality=2; fi
             ;;
-        Stereo)
+        Stereo|Bass)
             if [[ $profile == compact ]]; then rate=32000; quality=3; fi
             ;;
         Clean)
@@ -48,4 +48,6 @@ encode "$work/render" Tape
 encode "$work/far" Far
 target/release/radio-magic Stereo <"$work/raw" >"$work/render"
 encode "$work/render" Stereo
+target/release/radio-magic Bass <"$work/raw" >"$work/render"
+encode "$work/render" Bass
 for file in "$work"/*.ogg; do mv "$file" "${prefix}_${file##*/}"; done

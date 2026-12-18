@@ -2,7 +2,7 @@
 name = "radio-magic"
 version = "0.1.0"
 edition = "2024"
-build = "studio/build.rs"
+build = "build.rs"
 
 [dependencies]
 serde = { version = "1", features = ["derive"] }

@@ -2,6 +2,10 @@
   "Sandbox_RadioMagic": "Radio Magic",
   "Sandbox_RadioMagic_ZombieAttraction": "Music attracts zombies",
   "Sandbox_RadioMagic_ZombieAttraction_tooltip": "Controls extra noise from CDs. In multiplayer the server decides. Native game sounds are unaffected.",
+  "Sandbox_RadioMagic_ZombieDestroyVehicles": "Zombies damage loud vehicles",
+  "Sandbox_RadioMagic_ZombieDestroyVehicles_tooltip": "When enabled, zombies drawn to a loud playing vehicle radio periodically strike doors, windows, and eventually the radio until it stops.",
+  "Sandbox_RadioMagic_ZombieDestroyRadios": "Zombies damage loud radios",
+  "Sandbox_RadioMagic_ZombieDestroyRadios_tooltip": "When enabled, zombies drawn to a loud playing placed radio periodically damage it until it shuts off and breaks.",
   "Sandbox_RadioMagic_LowCPU": "Low CPU audio",
   "Sandbox_RadioMagic_LowCPU_tooltip": "One layer per source. Disables FM crossfades and mid-track filter changes. Keeps volume, distance and isolation."
 }

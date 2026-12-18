@@ -55,7 +55,7 @@ for f in "$library"/*.*; do
 ITEM
     ffmpeg -v error -xerror -y -i "$f" -map 0:a:0 -ar 48000 -ac 2 -f f32le "$work/raw"
     test -s "$work/raw"
-    for mode in Clean Radio Tape Far Stereo; do
+    for mode in Clean Radio Tape Far Stereo Bass; do
         sound=RM_${id}_$mode
         dir=$analog
         case "$mode" in
@@ -64,13 +64,17 @@ ITEM
             Tape) target/release/radio-magic Tape "$work/far" < "$work/raw" > "$work/render" ;;
             Far) mv "$work/far" "$work/render" ;;
             Stereo) target/release/radio-magic Stereo < "$work/raw" > "$work/render" ;;
+            Bass) target/release/radio-magic Bass < "$work/raw" > "$work/render" ;;
         esac
         cmp <(wc -c < "$work/raw") <(wc -c < "$work/render")
         # Hybrid server-ready demos: 16 kHz mono WAV for Radio & shared Far (~1 ms open,
-        # 6.8 MiB RAM/3.5m track), rate-matched OGG for Clean/Tape/Stereo to keep mod <100 MiB.
+        # 6.8 MiB RAM/3.5m track), rate-matched OGG for Clean/Tape/Stereo/Bass to keep mod compact.
+        reverb=0.68
+        rmax=28
         case "$mode" in
             Radio|Far)
                 ext=wav
+                if [[ $mode == Far ]]; then reverb=0.88; rmax=45; fi
                 ffmpeg -v error -f f32le -ar 48000 -ac 2 -i "$work/render" -ar 16000 -ac 1 -c:a pcm_s16le "$work/$dir/sound/$sound.wav"
                 ;;
             Tape)
@@ -81,8 +85,16 @@ ITEM
                 ext=ogg
                 ffmpeg -v error -f f32le -ar 48000 -ac 2 -i "$work/render" -ar 32000 -ac 2 -c:a libvorbis -q:a 4 "$work/$dir/sound/$sound.ogg"
                 ;;
+            Bass)
+                ext=ogg
+                reverb=0.72
+                rmax=32
+                ffmpeg -v error -f f32le -ar 48000 -ac 2 -i "$work/render" -ar 32000 -ac 2 -c:a libvorbis -q:a 4 "$work/$dir/sound/$sound.ogg"
+                ;;
             Clean)
                 ext=ogg
+                reverb=0.55
+                rmax=24
                 ffmpeg -v error -f f32le -ar 48000 -ac 2 -i "$work/render" -ar 44100 -ac 2 -c:a libvorbis -q:a 4 "$work/$dir/sound/$sound.ogg"
                 ;;
         esac
@@ -96,6 +108,8 @@ ITEM
             file = media/sound/$sound.$ext,
             distanceMin = 8,
             distanceMax = 45,
+            reverbFactor = $reverb,
+            reverbMaxRange = $rmax,
         }
     }
 SOUND

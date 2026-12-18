@@ -2,6 +2,10 @@
   "UI_RadioMagic_Main": "Radio Magic",
   "UI_RadioMagic_Noise": "Music attracts zombies",
   "UI_RadioMagic_NoiseHelp": "Controls extra noise from CDs. In multiplayer the server decides. Native game sounds are unaffected.",
+  "UI_RadioMagic_DestroyVehicles": "Zombies damage loud vehicles",
+  "UI_RadioMagic_DestroyVehiclesHelp": "Zombies drawn to loud car audio strike doors, windows and the radio until it stops. Server decides in MP.",
+  "UI_RadioMagic_DestroyRadios": "Zombies damage loud radios",
+  "UI_RadioMagic_DestroyRadiosHelp": "Zombies drawn to loud placed radios damage them until they shut off and break. Server decides in MP.",
   "UI_RadioMagic_Insert": "Insert CD",
   "UI_RadioMagic_Empty": "No CD",
   "UI_RadioMagic_Shared": "Shared CD",
@@ -22,5 +26,10 @@
   "UI_RadioMagic_Tiles": "tiles",
   "UI_RadioMagic_Language": "EN",
   "UI_RadioMagic_NoMusic": "No music · Enable a pack",
-  "UI_RadioMagic_Missing": "Missing pack"
+  "UI_RadioMagic_Missing": "Missing pack",
+  "UI_RadioMagic_Battery": "Battery",
+  "UI_RadioMagic_NoBattery": "No battery",
+  "UI_RadioMagic_InsertBattery": "Battery +",
+  "UI_RadioMagic_EjectBattery": "Battery -",
+  "UI_RadioMagic_Broken": "Broken by zombies"
 }
