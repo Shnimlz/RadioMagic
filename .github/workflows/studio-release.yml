@@ -66,6 +66,9 @@ jobs:
 
       - name: Build Linux AppImage
         run: |
+          # Before packaging, the test binaries resolve FFmpeg through PATH.
+          export PATH="$GITHUB_WORKSPACE/target/native/linux:$PATH"
+          ffmpeg -version
           cd studio
           cargo test --release --locked
           APPIMAGE_EXTRACT_AND_RUN=1 ./package.sh
