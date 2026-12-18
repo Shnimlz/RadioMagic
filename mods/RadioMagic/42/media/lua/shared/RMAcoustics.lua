@@ -199,7 +199,7 @@ local function countNearbyZombies(cell, x, y, z, radius, maxCount)
         for dy = -sqRange, sqRange do
             local sq = cell:getGridSquare(cx + dx, cy + dy, cz)
             local list = sq and sq.getMovingObjects and sq:getMovingObjects()
-            if list and list.size and list.get then
+            if list then
                 for i = 0, list:size() - 1 do
                     local obj = list:get(i)
                     if isLivingZombie(obj) then

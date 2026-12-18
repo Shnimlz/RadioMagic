@@ -236,8 +236,8 @@ function Env.barriers(s, now)
                 zone = "same_room"
                 gain = 1
                 muffle = 0
-                local tiles = sRoom.getTileList and sRoom:getTileList()
-                local count = tiles and tiles.size and tiles:size() or 0
+                local roomDef = sRoom.getRoomDef and sRoom:getRoomDef() or nil
+                local count = roomDef and roomDef:getArea() or 0
                 if count > 24 then
                     -- Larger halls/warehouses carry a touch more ambient tail.
                     muffle = 0.10

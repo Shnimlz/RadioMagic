@@ -1109,6 +1109,31 @@ square.door, square.closed, square.window = nil, nil, nil
 assert(dWall.gain < dCDoor.gain and dCDoor.gain < dCWin.gain and dCWin.gain < dOWin.gain and dOWin.gain < dODoor.gain)
 assert(dWall.muffle > dCDoor.muffle and dCDoor.muffle > dCWin.muffle and dCWin.muffle > dOWin.muffle)
 
+-- Regression: same_room must use RoomDef:getArea() and never dot-index Vector.size on getTileList() (Kahlua2 crash in B42.23).
+local fakeBld = {}
+local fakeRoom = {
+    getBuilding = function() return fakeBld end,
+    getTileList = function() error("must not call getTileList (java.util.Vector)") end,
+    getRoomDef = function() return { getArea = function() return 36 end } end,
+}
+local prevCellRoom = getCell
+function getCell()
+    return {
+        getGridSquare = function()
+            return {
+                getRoom = function() return fakeRoom end,
+                isWallTo = function() return false end,
+                getDoorTo = function() return nil end,
+                getWindowTo = function() return nil end,
+            }
+        end
+    }
+end
+local roomSess = { device = { world = source(), player = player } }
+local rGain, rMuffle, rZone = env.barriers(roomSess, 900000)
+assert(rZone == "same_room" and rGain == 1 and rMuffle == 0.10)
+getCell = prevCellRoom
+
 -- Zombie damage: opt-in only, damages outer car part & world radio until shut off/broken.
 local fakeZombie = { x=10.5, y=0.5, isZombie=function() return true end, isDead=function() return false end, getX=function(s) return s.x end, getY=function(s) return s.y end }
 local zList = { size=function() return 1 end, get=function() return fakeZombie end }
