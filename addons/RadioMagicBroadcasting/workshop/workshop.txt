@@ -1,0 +1,26 @@
+version=1
+title=Radio Magic Broadcasting | Multiplayer HAM stations
+description=[h1]Run a live radio station in Project Zomboid[/h1]
+description=Take a shift at the local HAM station, announce a supply run or broadcast a warning. Listeners tune their radios to your frequency and hear your own voice through the game's voice chat.
+description=
+description=[b]Build 42.23 • Multiplayer only • Experimental • English and Spanish[/b]
+description=Standalone. Radio Magic and music packs are optional. The station logic has been tested on a dedicated server and with simulated clients. A live voice session between real players still needs verification.
+description=
+description=[h2]Go on air[/h2]
+description=[list]
+description=[*]Equip or place a Premium Technologies HAM or Makeshift HAM. Stay on the same floor within four tiles.
+description=[*]Turn it on and tune a free channel. Try 95.2 MHz if available. For ordinary FM receivers stay between 88 and 108 MHz. Existing game stations and 99.4 FM are protected.
+description=[*]Unmute the radio, press Go live and wait for ON AIR. Speak using game voice chat. Push-to-talk is recommended.
+description=[*]Press Mute & stop when finished. You also give up your turn by muting, switching off, retuning, leaving the radio, dying or disconnecting.
+description=[/list]
+description=[h2]Server setup[/h2]
+description=Enable VoiceEnable=true. The server grants one host per frequency. Admins can reserve permanent channels that survive restarts. One admin speaks at a time.
+description=
+description=[b]Optional voice effect[/b]
+description=This item includes a client-only Java receiver. For broadcast EQ and local filtering of competing transmitters, listeners need [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3619862853]ZombieBuddy[/url] and must approve the receiver. Without it, the Lua controls still work and native transmissions can overlap.
+description=
+description=These are public channels. Ordinary proximity speech remains audible. The mod never turns on your microphone, records speech or sends audio to external services. An unmuted radio may transmit through native VOIP even when you are off air.
+description=
+description=[url=https://github.com/Shnimlz/RadioMagic/tree/main/addons/RadioMagicBroadcasting]Setup, source and limitations[/url] • [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3858039415]Radio Magic music mod[/url]
+tags=Build 42;Audio;Multiplayer;Interface;Language/Translation
+visibility=public

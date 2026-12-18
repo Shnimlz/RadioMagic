@@ -1,0 +1,4 @@
+name=Radio Magic - Broadcasting
+id=RadioMagicBroadcasting
+versionMin=42.23
+description=Multiplayer HAM stations with one host per frequency and permanent admin channels. Uses game VOIP. Optional ZombieBuddy receiver for voice filtering. / Emisoras de radioaficionado en multijugador con un locutor por frecuencia y reservas permanentes para administradores. Usa la voz del juego. Receptor opcional con ZombieBuddy.
