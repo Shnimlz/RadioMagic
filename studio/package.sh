@@ -7,17 +7,17 @@ dir=$(mktemp -d)
 chmod 755 "$dir"
 trap 'rm -rf "$dir"' EXIT
 cp target/release/radio-magic-studio "$dir/AppRun"
-if [ -f ../target/native/linux/ffmpeg ]; then
-  cp ../target/native/linux/ffmpeg "$dir/ffmpeg"
-fi
-cp ../workshop/preview.png "$dir/radio-magic.png"
+install -m755 ../target/native/linux/{ffmpeg,yt-dlp,deno} "$dir/"
+cp fonts/*-OFL.txt "$dir/"
+cp icon.png "$dir/radiomagicstudio.png"
 cp space-grotesk-LICENSE README.md ../LICENSE-MIT "$dir"
-cat > "$dir/radio-magic.desktop" <<'DESKTOP'
+cat > "$dir/radio-magic-studio.desktop" <<'DESKTOP'
 [Desktop Entry]
 Name=Radio Magic Studio
 Type=Application
 Exec=AppRun
-Icon=radio-magic
+Icon=radiomagicstudio
+StartupWMClass=radio-magic-studio
 Categories=AudioVideo;Audio;
 Terminal=false
 DESKTOP

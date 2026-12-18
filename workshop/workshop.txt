@@ -1,59 +1,27 @@
 version=1
 title=Radio Magic | 99.4 FM, collectible CDs & vehicle audio
-description=[h1]Tune in to 99.4 FM[/h1]
-description=Leave the engine off, turn the radio on and walk around the car. Open a door, roll down a window or step inside a building. Radio Magic changes what you hear as you move through Kentucky.
+description=[h1]99.4 FM • Radio Magic[/h1]
+description=Leave a car radio playing, step outside and shut the door. Hear the music change as you walk away. Tune in to Luna in English or Spanish, or hunt for collectible CDs across Kentucky.
 description=
-description=[b]Built for Project Zomboid 42.23 (v0.2). Enable RadioMagic first.[/b] This download (~83 MiB installed, down from ~800 MiB) includes the optional RadioMagicAnalog add-on and five CC0 demo tracks by DURU-AI. Add music packs to expand 99.4 FM and collectible CD loot.
+description=[b]Build 42.23 • Single-player & multiplayer • Five songs included[/b]
 description=
-description=[h2]How to listen[/h2]
+description=[h2]Start listening[/h2]
 description=[list]
-description=[*]FM — Open a powered car, inventory or placed radio. Save 99.4 MHz as a preset, select it and press Tune in. Stop any playing CD first.
-description=[*]CDs — Loot electronics stores, CD crates, bedroom side tables and band practice supplies. Use the portable deck, the Radio Magic / CD panel in a car or the Media slot of a compatible radio.
-description=[*]Luna hosts the station in English or Spanish according to game language, with time-of-day greetings. With Low CPU audio off, songs crossfade for up to four seconds and preload one layer per tick before transitions.
+description=[*][b]Radio[/b] — Save 99.4 MHz as a preset on a powered radio, select it and press Tune in.
+description=[*][b]CDs[/b] — Play a disc in a car, a portable deck or a compatible radio.
+description=[*][b]Multiplayer[/b] — Nearby players hear your car stereo. Portable and placed radios play locally. Use the same packs and load order on every client and the server.
 description=[/list]
+description=[h2]Make your own music pack[/h2]
+description=[url=https://github.com/Shnimlz/RadioMagic/releases/latest][img]https://raw.githubusercontent.com/Shnimlz/RadioMagic/main/artwork/RadioMagic-Studio.png[/img][/url]
+description=Add songs and cover art, arrange the tracks and export a private or public Workshop draft. Each song becomes a CD and joins 99.4 FM. Only pack creators need Studio.
 description=
-description=[h2]5-layer server-ready audio[/h2]
-description=Enable RadioMagicAnalog for Radio Mode (16 kHz mono), Warm Tape (24 kHz), Stereo (32 kHz), shared muffled Far acoustics (16 kHz mono) and automatic vehicle profiles (with optional that DAMN Library support for KI5 vehicles). Windows, doors, walls, floors, distance and both vehicle cabins shape what you hear.
+description=[url=https://github.com/Shnimlz/RadioMagic/releases/latest/download/RadioMagicStudio.exe]Windows EXE[/url]  •  [url=https://github.com/Shnimlz/RadioMagic/releases/latest/download/RadioMagicStudio.AppImage]Linux AppImage[/url]  •  [url=https://github.com/Shnimlz/RadioMagic/blob/main/ALBUMS.md]Pack guide[/url]
 description=
-description=Built-in demos use a hybrid layout (~83 MiB total): Radio and shared Far ship as 16 kHz mono WAV (~1 ms open, 6.8 MiB RAM per ~3.5 min track), while Clean, Tape and Stereo ship as rate-matched OGG. Legacy 10-layer packs remain compatible automatically.
+description=[h2]Load order[/h2]
+description=[b]1. RadioMagic[/b] — Required. Low CPU audio is on by default.
+description=[b]2. RadioMagicAnalog[/b] — Optional. Adds tape, radio and stereo profiles.
+description=[b]3. Music packs[/b] — Eject discs before removing a pack.
 description=
-description=Music attracts zombies can be toggled in Mod Options or server Sandbox settings without altering vanilla engine, horn or native radio noise.
-description=
-description=[h2]Server profiles & Low CPU audio[/h2]
-description=[b]Low CPU audio is enabled by default.[/b] One layer per source keeps distance, walls and cabin isolation while avoiding double-cached layers and FM overlaps. Clients cap simultaneous remote vehicles to the 6 nearest and use stopSoundLocal to avoid redundant network traffic.
-description=[list]
-description=[*][b]Light / Roleplay servers (8–16 GB clients):[/b] LowCPU = true and Preset = 1 (Radio Mode). Keeps ~6.8 MiB FMOD RAM per 3.5 min track (~400 MiB for 60 tracks).
-description=[*][b]Balanced / High-performance servers (16+ GB clients):[/b] LowCPU = false and Preset = 1 or 4 (By vehicle). Enables 2-layer Near + shared Far mixing, FM crossfades and staggered 1-layer-per-tick FM preloading.
-description=[/list]
-description=[b]Heavy servers note (50+ players, large modlists, 100+ tracks, long sessions):[/b] Project Zomboid 42.23 decodes file audio synchronously via FMODManager.loadSound and keeps decoded PCM cached in native FMOD memory until the client restarts. Pure Lua cannot stream files or free that cache. On heavy servers keep LowCPU = true and Preset = 1 (Radio Mode), use 5-layer packs (or rebuild old 48 kHz packs with Radio Magic Studio / Album Kit), curate seasonal catalogs (40–100 tracks) and advise 8–16 GB clients to restart between multi-hour sessions.
-description=
-description=[b]Dedicated servers & GPORTAL[/b] Stop the server, back up <name>_SandboxVars.lua (world_SandboxVars.lua on GPORTAL FTP) and edit RadioMagic inside SandboxVars:
-description=[code]RadioMagic = {
-description=    Preset = 1,
-description=    LowCPU = true,
-description=    ZombieAttraction = true,
-description=},[/code]
-description=Preset: 1 Radio Mode, 2 Warm Tape, 3 Original, 4 By vehicle, 5 Stereo. Save, restart and match versions on server and clients.
-description=
-description=[h2]Multiplayer & debug monitor[/h2]
-description=Match mod versions, packs and load order on server and clients. Nearby players hear vehicle broadcasts from the next segment while the car is loaded, with FM handover preserving shuffled playlists and server-side rate limits. Portable and placed radios play locally. In MP keep CDs in your inventory during playback.
-description=
-description=[b]Debug monitor (-debug only):[/b] Hidden and zero-cost in normal play. In -debug mode, Radio Magic renders a compact HUD line measuring only Radio Magic (client main-thread Lua + synchronous FMOD load ms/s, peak, last cold load, active sessions/channels, and cached FMOD Audio RAM via exact metadata or labeled legacy estimates) plus RMPlayer.debugStats() and server RadioMagicServerStats(). PZ Lua does not expose FMOD's native mixer thread CPU or per-mod JVM heap.
-description=
-description=[h2]Before changing your mods[/h2]
-description=Eject discs before removing a pack or replacing a radio, back up saves and avoid enabling local and Workshop copies together. Installed Radio Magic tracks only; streaming URLs and loose MP3s are not played directly.
-description=
-description=[h2]Create your own music pack[/h2]
-description=Each song becomes a collectible CD and joins 99.4 FM with 5 OGG files per track. Only the pack creator needs the tools:
-description=[list]
-description=[*][b]Radio Magic Studio (Windows EXE & Linux AppImage):[/b] Desktop app with bundled FFmpeg — drag songs, pick cover art and export a ready Workshop folder. Available in [url=https://github.com/Shnimlz/RadioMagic/releases/latest]GitHub Releases[/url].
-description=[*][b]Album Kit CLI (Linux):[/b] Download RadioMagic-AlbumKit-Linux.tar.gz from GitHub Releases (requires Bash, Node.js 22+ and FFmpeg with libvorbis). Copy albums/example to albums/Coast93, add numbered tracks (001 - Title.flac), edit album.json and run:
-description=[/list]
-description=[code]node tools/album.mjs albums/Coast93/album.json albums/Coast93/music "$HOME/Zomboid/Workshop"[/code]
-description=Test locally from Contents/mods, upload only your pack with authorized audio/art and add Radio Magic as a required item.
-description=
-description=[b]Mod IDs[/b] RadioMagic / RadioMagicAnalog (optional)
-description=[b]Demo music[/b] Roomscene Lo-Fi, Galaxy Collision, Droopy Socks Blues, Rhythm Game, Sleepy Bossa. [url=https://github.com/uncle-sheepsky/duru-ai-cc0-bgm]DURU-AI · CC0 1.0[/url]
-description=[b]Voice credits[/b] Luna uses prerecorded Inworld voices Ashley and Itzel. Playback works offline.
+description=[url=https://github.com/Shnimlz/RadioMagic#english]Server settings & troubleshooting[/url]  •  [url=https://github.com/uncle-sheepsky/duru-ai-cc0-bgm]Music by DURU-AI (CC0)[/url]  •  Luna voiced by Inworld Ashley and Itzel
 tags=Build 42;Audio;Framework;Interface;Language/Translation
 visibility=public

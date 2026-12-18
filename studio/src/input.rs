@@ -90,6 +90,10 @@ impl TextInput {
         self
     }
 
+    pub fn set_placeholder(&mut self, text: &'static str) {
+        self.placeholder = text.into();
+    }
+
     pub fn set_palette(&mut self, palette: Palette) {
         self.palette = palette;
     }
@@ -405,8 +409,14 @@ impl EntityInputHandler for TextInput {
         let last_layout = self.last_layout.as_ref()?;
         let range = self.range_from_utf16(&range_utf16);
         Some(Bounds::from_corners(
-            point(bounds.left() + last_layout.x_for_index(range.start), bounds.top()),
-            point(bounds.left() + last_layout.x_for_index(range.end), bounds.bottom()),
+            point(
+                bounds.left() + last_layout.x_for_index(range.start),
+                bounds.top(),
+            ),
+            point(
+                bounds.left() + last_layout.x_for_index(range.end),
+                bounds.bottom(),
+            ),
         ))
     }
 
@@ -490,7 +500,10 @@ impl Element for TextElement {
         };
         let runs = if let Some(marked) = input.marked_range.as_ref() {
             vec![
-                TextRun { len: marked.start, ..run.clone() },
+                TextRun {
+                    len: marked.start,
+                    ..run.clone()
+                },
                 TextRun {
                     len: marked.end - marked.start,
                     underline: Some(UnderlineStyle {
@@ -500,7 +513,10 @@ impl Element for TextElement {
                     }),
                     ..run.clone()
                 },
-                TextRun { len: display_text.len().saturating_sub(marked.end), ..run },
+                TextRun {
+                    len: display_text.len().saturating_sub(marked.end),
+                    ..run
+                },
             ]
             .into_iter()
             .filter(|r| r.len > 0)
@@ -521,7 +537,10 @@ impl Element for TextElement {
                 Some(fill(
                     Bounds::new(
                         point(bounds.left() + cursor_pos, bounds.top() + px(2.0)),
-                        size(px(2.0), (bounds.bottom() - bounds.top() - px(4.0)).max(px(10.0))),
+                        size(
+                            px(2.0),
+                            (bounds.bottom() - bounds.top() - px(4.0)).max(px(10.0)),
+                        ),
                     ),
                     palette.end,
                 )),
@@ -530,8 +549,14 @@ impl Element for TextElement {
             (
                 Some(fill(
                     Bounds::from_corners(
-                        point(bounds.left() + line.x_for_index(selected_range.start), bounds.top()),
-                        point(bounds.left() + line.x_for_index(selected_range.end), bounds.bottom()),
+                        point(
+                            bounds.left() + line.x_for_index(selected_range.start),
+                            bounds.top(),
+                        ),
+                        point(
+                            bounds.left() + line.x_for_index(selected_range.end),
+                            bounds.bottom(),
+                        ),
                     ),
                     palette.start.opacity(0.32),
                 )),
@@ -574,10 +599,10 @@ impl Element for TextElement {
                 window,
                 cx,
             );
-            if focus_handle.is_focused(window) {
-                if let Some(cursor) = prepaint.cursor.take() {
-                    window.paint_quad(cursor);
-                }
+            if focus_handle.is_focused(window)
+                && let Some(cursor) = prepaint.cursor.take()
+            {
+                window.paint_quad(cursor);
             }
             self.input.update(cx, |input, _| {
                 input.last_layout = Some(line);
@@ -592,9 +617,10 @@ impl Render for TextInput {
         let p = self.palette;
         let focused = self.focus_handle.is_focused(window);
         let bg = if focused { p.field_focus } else { p.field };
-        let py = if self.compact { px(5.0) } else { px(8.0) };
+        let compact = self.compact || window.viewport_size().height < px(730.0);
+        let py = if compact { px(5.0) } else { px(8.0) };
         let text_sz = if self.compact { px(13.0) } else { px(13.5) };
-        let lh = if self.compact { px(18.0) } else { px(20.0) };
+        let lh = if compact { px(18.0) } else { px(20.0) };
 
         div()
             .flex()
@@ -633,16 +659,11 @@ impl Render for TextInput {
                     .child(TextElement { input: cx.entity() }),
             )
             .when(focused, |el| {
-                el.child(
-                    div()
-                        .h(px(2.0))
-                        .w_full()
-                        .bg(linear_gradient(
-                            90.0,
-                            linear_color_stop(p.start, 0.0),
-                            linear_color_stop(p.end, 1.0),
-                        )),
-                )
+                el.child(div().h(px(2.0)).w_full().bg(linear_gradient(
+                    90.0,
+                    linear_color_stop(p.start, 0.0),
+                    linear_color_stop(p.end, 1.0),
+                )))
             })
     }
 }

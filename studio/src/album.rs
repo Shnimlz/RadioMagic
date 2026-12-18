@@ -1,3 +1,4 @@
+use crate::settings::Language;
 use anyhow::{Context, Result, ensure};
 use std::{
     collections::BTreeMap,
@@ -6,6 +7,21 @@ use std::{
     path::{Path, PathBuf},
     process::Command,
 };
+#[derive(Clone, Copy, Default, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Visibility {
+    #[default]
+    Private,
+    Public,
+}
+impl Visibility {
+    fn name(self) -> &'static str {
+        match self {
+            Self::Private => "private",
+            Self::Public => "public",
+        }
+    }
+}
 #[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct Album {
     pub title: String,
@@ -16,6 +32,8 @@ pub struct Album {
     pub output: PathBuf,
     pub tracks: Vec<(PathBuf, String)>,
     pub compact: bool,
+    #[serde(default)]
+    pub visibility: Visibility,
 }
 
 fn command(ff: &Path) -> Command {
@@ -28,8 +46,12 @@ fn command(ff: &Path) -> Command {
     cmd.args(["-hide_banner", "-nostdin", "-y"]);
     cmd
 }
-fn run(cmd: &mut Command) -> Result<String> {
-    let out = cmd.output().context("No se pudo iniciar FFmpeg")?;
+fn run(l: Language, cmd: &mut Command) -> Result<String> {
+    let out = cmd.output().context(l.pick(
+        "Could not start FFmpeg",
+        "No se pudo iniciar FFmpeg",
+        "Não foi possível iniciar o FFmpeg",
+    ))?;
     let text = String::from_utf8_lossy(&out.stderr);
     ensure!(
         out.status.success(),
@@ -39,44 +61,51 @@ fn run(cmd: &mut Command) -> Result<String> {
     Ok(text.into_owned())
 }
 fn encode(
+    l: Language,
     ff: &Path,
     src: &Path,
     out: &Path,
-    hz: u64,
-    ch: u8,
-    quality: &str,
+    profile: (u64, u8, &str),
     frames: u64,
 ) -> Result<u64> {
-    run(command(ff)
-        .args([
-            "-v", "error", "-f", "f32le", "-ar", "48000", "-ac", "2", "-i",
-        ])
-        .arg(src)
-        .arg("-ar")
-        .arg(hz.to_string())
-        .arg("-ac")
-        .arg(ch.to_string())
-        .args(["-c:a", "libvorbis", "-q:a", quality])
-        .arg(out))?;
+    let (hz, ch, quality) = profile;
+    run(
+        l,
+        command(ff)
+            .args([
+                "-v", "error", "-f", "f32le", "-ar", "48000", "-ac", "2", "-i",
+            ])
+            .arg(src)
+            .arg("-ar")
+            .arg(hz.to_string())
+            .arg("-ac")
+            .arg(ch.to_string())
+            .args(["-c:a", "libvorbis", "-q:a", quality])
+            .arg(out),
+    )?;
     let bytes = fs::read(out)?;
     let head = bytes
         .windows(6)
         .position(|s| s == b"vorbis")
-        .context("Vorbis inválido")?;
+        .context(l.pick("Invalid Vorbis", "Vorbis inválido", "Vorbis inválido"))?;
     let end = bytes
         .windows(4)
         .rposition(|s| s == b"OggS")
-        .context("OGG inválido")?;
+        .context(l.pick("Invalid OGG", "OGG inválido", "OGG inválido"))?;
     ensure!(
         bytes.len() >= end + 14 && bytes.len() >= head + 15 && bytes[end + 5] & 4 != 0,
-        "OGG incompleto"
+        l.pick("Incomplete OGG", "OGG incompleto", "OGG incompleto")
     );
     let length = u64::from_le_bytes(bytes[end + 6..end + 14].try_into()?);
     ensure!(
         bytes[head + 10] == ch
             && u32::from_le_bytes(bytes[head + 11..head + 15].try_into()?) as u64 == hz
             && (length * 48000).abs_diff(frames * hz) <= 96000,
-        "Duración o frecuencia incorrecta"
+        l.pick(
+            "Wrong duration or sample rate",
+            "Duración o frecuencia incorrecta",
+            "Duração ou frequência incorreta"
+        )
     );
     Ok(length.saturating_mul(u64::from(ch)).saturating_mul(2))
 }
@@ -107,17 +136,25 @@ fn layer(mode: &str, rate: u64, compact: bool) -> (u64, u8, &'static str) {
     }
 }
 impl Album {
-    pub fn export(&self, progress: impl Fn(usize, String)) -> Result<PathBuf> {
+    pub fn export(&self, l: Language, progress: impl Fn(usize, String)) -> Result<PathBuf> {
         let id = &self.id;
         ensure!(
             (2..=24).contains(&id.len())
                 && id.as_bytes()[0].is_ascii_alphabetic()
                 && id.bytes().all(|b| b.is_ascii_alphanumeric()),
-            "ID de 2 a 24 letras o números, empieza por una letra"
+            l.pick(
+                "Use 2–24 letters or digits, starting with a letter",
+                "ID de 2 a 24 letras o números, empieza por una letra",
+                "Use de 2 a 24 letras ou números, começando com uma letra"
+            )
         );
         ensure!(
             (1..=999).contains(&self.tracks.len()),
-            "Añade entre 1 y 999 pistas"
+            l.pick(
+                "Add 1 to 999 tracks",
+                "Añade entre 1 y 999 pistas",
+                "Adicione de 1 a 999 faixas"
+            )
         );
         for s in self
             .tracks
@@ -127,34 +164,37 @@ impl Album {
         {
             ensure!(
                 !s.trim().is_empty() && !s.chars().any(char::is_control),
-                "Completa títulos y descripciones en una línea"
+                l.pick(
+                    "Complete all titles and descriptions on a single line",
+                    "Completa títulos y descripciones en una línea",
+                    "Preencha títulos e descrições em uma linha"
+                )
             );
         }
         let name = format!("RMAlbum{id}");
+        ensure!(
+            !self.output.as_os_str().is_empty(),
+            l.pick(
+                "Choose an output folder",
+                "Elige una carpeta de salida",
+                "Escolha uma pasta de destino"
+            )
+        );
         let dest = self.output.join(&name);
         ensure!(
             !dest.exists(),
-            "Ya existe {}. Elige otra carpeta de salida.",
+            "{} · {}",
+            l.pick(
+                "Already exists. Choose another output folder",
+                "Ya existe. Elige otra carpeta de salida",
+                "Já existe. Escolha outra pasta de destino"
+            ),
             dest.display()
         );
         fs::create_dir_all(&self.output)?;
         let work = tempfile::tempdir()?;
         let tmp = work.path();
-        #[cfg(windows)]
-        let ff = {
-            let f = tmp.join("ffmpeg.exe");
-            fs::write(&f, include_bytes!("../../target/native/win32/ffmpeg"))?;
-            f
-        };
-        #[cfg(not(windows))]
-        let ff = {
-            let p = std::env::current_exe()?.with_file_name("ffmpeg");
-            if p.is_file() {
-                p
-            } else {
-                PathBuf::from("ffmpeg")
-            }
-        };
+        let ff = crate::download::ffmpeg(tmp)?;
         let staging = tempfile::Builder::new()
             .prefix(".studio-")
             .tempdir_in(&self.output)?;
@@ -166,7 +206,11 @@ impl Album {
         for dir in [&sound, &shared, &media.join("scripts")] {
             fs::create_dir_all(dir)?
         }
-        let img = image::open(&self.cover).context("Elige una portada PNG o JPG")?;
+        let img = image::open(&self.cover).context(l.pick(
+            "Choose a PNG or JPG cover",
+            "Elige una portada PNG o JPG",
+            "Escolha uma capa PNG ou JPG",
+        ))?;
         let img = img
             .resize_to_fill(1024, 1024, image::imageops::FilterType::Lanczos3)
             .to_rgb8();
@@ -185,11 +229,14 @@ impl Album {
         for (i, (path, title)) in self.tracks.iter().enumerate() {
             let key = format!("{id}{:03}", i + 1);
             progress(i * 5, title.clone());
-            let log = run(command(&ff)
-                .args(["-protocol_whitelist", "file,pipe", "-i"])
-                .arg(path)
-                .args(["-map", "0:a:0", "-ar", "48000", "-ac", "2", "-f", "f32le"])
-                .arg(&raw))
+            let log = run(
+                l,
+                command(&ff)
+                    .args(["-protocol_whitelist", "file,pipe", "-i"])
+                    .arg(path)
+                    .args(["-map", "0:a:0", "-ar", "48000", "-ac", "2", "-f", "f32le"])
+                    .arg(&raw),
+            )
             .with_context(|| title.clone())?;
             let rate = log
                 .lines()
@@ -202,9 +249,16 @@ impl Album {
                         .parse::<u64>()
                         .ok()
                 })
-                .context("Frecuencia desconocida")?;
+                .context(l.pick(
+                    "Unknown sample rate",
+                    "Frecuencia desconocida",
+                    "Frequência desconhecida",
+                ))?;
             let frames = fs::metadata(&raw)?.len() / 8;
-            ensure!(frames > 0, "Pista vacía");
+            ensure!(
+                frames > 0,
+                l.pick("Empty track", "Pista vacía", "Faixa vazia")
+            );
             durations.push_str(&format!(
                 "RadioMagicDurations[\"{key}\"] = {}\n",
                 (frames * 1000 + 24000) / 48000
@@ -235,20 +289,18 @@ impl Album {
                     }
                 };
                 for (layer_name, file) in files {
-                    let (hz, ch, quality) = layer(layer_name, rate, self.compact);
+                    let profile = layer(layer_name, rate, self.compact);
                     let clip = format!("RM_{key}_{layer_name}");
                     let pcm_bytes = encode(
+                        l,
                         &ff,
                         file,
                         &sound.join(format!("{clip}.ogg")),
-                        hz,
-                        ch,
-                        quality,
+                        profile,
                         frames,
                     )?;
-                    durations.push_str(&format!(
-                        "RadioMagicAudioBytes[\"{clip}\"] = {pcm_bytes}\n"
-                    ));
+                    durations
+                        .push_str(&format!("RadioMagicAudioBytes[\"{clip}\"] = {pcm_bytes}\n"));
                     scripts.push_str(&format!("    sound {clip}\n    {{\n        category = RadioMagic,\n        is3D = true,\n        clip\n        {{\n            file = media/sound/{clip}.ogg,\n            distanceMin = 8,\n            distanceMax = 45,\n        }}\n    }}\n"));
                     count += 1;
                     progress(count, format!("{title} · {layer_name}"));
@@ -276,14 +328,39 @@ impl Album {
         fs::write(
             root.join("workshop.txt"),
             format!(
-                "version=1\ntitle=Radio Magic - {}\ndescription={}\ndescription=Requires Radio Magic (3858039415). Enable the base mod first. Analog Acoustics is optional.\ndescription=Adds {} collectible CDs to 99.4 FM. Use the same pack on every client and server.\ndescription=Mod ID - {name}\ntags=\nvisibility=private\n",
+                "version=1\ntitle=Radio Magic - {}\ndescription={}\ndescription=Requires Radio Magic (3858039415). Enable the base mod first. Analog Acoustics is optional.\ndescription=Adds {} collectible CDs to 99.4 FM. Use the same pack on every client and server.\ndescription=Mod ID - {name}\ntags=\nvisibility={}\n",
                 self.title,
                 self.en,
-                self.tracks.len()
+                self.tracks.len(),
+                self.visibility.name()
             ),
         )?;
-        ensure!(!dest.exists(), "Carpeta existente");
+        ensure!(
+            !dest.exists(),
+            l.pick(
+                "Folder already exists",
+                "Carpeta existente",
+                "A pasta já existe"
+            )
+        );
         fs::rename(root, &dest)?;
         Ok(dest)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn old_projects_default_to_private_and_public_round_trips() {
+        let mut json = serde_json::to_value(Album::default()).unwrap();
+        json.as_object_mut().unwrap().remove("visibility");
+        let mut album: Album = serde_json::from_value(json).unwrap();
+        assert_eq!(album.visibility.name(), "private");
+        album.visibility = Visibility::Public;
+        let json = serde_json::to_string(&album).unwrap();
+        let saved: Album = serde_json::from_str(&json).unwrap();
+        assert_eq!(saved.visibility.name(), "public");
+        assert!(serde_json::from_str::<Visibility>(r#""anything""#).is_err());
     }
 }

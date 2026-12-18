@@ -4,6 +4,8 @@
 
 [Downloads / Descargas](https://github.com/Shnimlz/RadioMagic/releases/latest) · **RadioMagic-42.23.zip** (game / juego) · **RadioMagicStudio** (Windows / Linux) · **RadioMagic-AlbumKit-Linux.tar.gz** (CLI)
 
+[![Radio Magic Studio for Windows and Linux](artwork/RadioMagic-Studio.png)](https://github.com/Shnimlz/RadioMagic/releases/latest)
+
 ## English
 
 **License.** The [Community License](LICENSE) covers the mod and project artwork on this branch. Personal play, noncommercial community servers and independent packs are welcome. Link to the official item in collections. Reuploads, bundled copies and commercial use of the mod require written permission. [v0.1.0](https://github.com/Shnimlz/RadioMagic/tree/v0.1.0) retains its original MIT terms.

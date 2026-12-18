@@ -1,17 +1,53 @@
-# Radio Magic Studio 0.3 · Escritorio
+# Radio Magic Studio
 
-Windows x64: abre RadioMagicStudio.exe. Linux x86-64: concede permiso de ejecución y abre RadioMagicStudio.AppImage. En equipos sin FUSE usa `./RadioMagicStudio.AppImage --appimage-extract-and-run`. Usa una ventana nativa con aceleración gráfica. No requiere navegador, Node.js ni instalaciones de FFmpeg.
+[![Download Studio for Windows or Linux](https://raw.githubusercontent.com/Shnimlz/RadioMagic/main/artwork/RadioMagic-Studio.png)](https://github.com/Shnimlz/RadioMagic/releases/latest)
 
-1. Añade la portada PNG/JPG y las canciones desde el explorador o arrastrando archivos. Oír abre el reproductor predeterminado.
-2. Completa los datos. Usa un ID único y conserva los números de los CD ya publicados. Guarda el proyecto JSON fuera del mod. Contiene rutas y títulos, sin copias de tus archivos originales.
-3. Optimizado usa Vorbis Q2 y 16–48 kHz con las capas lejanas en mono. Clásico usa Q5 y 48 kHz estéreo. Comprueba FMOD en partida. Las voces de Luna son parte del mod base.
-4. Generar crea un borrador privado en Zomboid/Workshop/RMAlbum<ID> bajo tu perfil o en la carpeta elegida. No sobrescribe álbumes. Para actualizar exporta en otra carpeta y conserva el workshop.txt original con su ID. Activa RadioMagic antes del álbum. RadioMagicAnalog es opcional.
-5. Conserva espacio libre para el audio temporal y la salida. Publica solo material autorizado.
+## English
+
+Open `RadioMagicStudio.exe` on Windows or make `RadioMagicStudio.AppImage` executable on Linux. Without FUSE, run `./RadioMagicStudio.AppImage --appimage-extract-and-run`. FFmpeg, yt-dlp and Deno are included.
+
+1. Studio opens in English. Choose another language on the welcome screen or in **Settings**, where you can also change the theme and replay the guide.
+2. Drop in a cover and audio files, or use **Download** for one authorized link at a time. FLAC avoids an extra lossy encode. Keep your source files when saving a JSON project.
+3. Enter an album title, a permanent ID and descriptions in English and Spanish. Track order determines CD numbers. Keep them stable when updating.
+4. Check the Workshop folder, then choose **Generate pack** and select private or public. Studio creates a local draft. Publish through Project Zomboid.
+
+## Español
+
+En Windows x64 abre `RadioMagicStudio.exe`. En Linux x86-64 da permiso de ejecución a `RadioMagicStudio.AppImage` y ábrelo. Si no tienes FUSE, usa `./RadioMagicStudio.AppImage --appimage-extract-and-run`. Los paquetes incluyen FFmpeg, yt-dlp y Deno. La edición y la generación del pack funcionan sin conexión.
+
+## Primer inicio
+
+Elige Español, Português o English. Puedes avanzar por la guía, volver atrás u omitirla. En **Ajustes** puedes repetirla, elegir uno de los diez temas y cambiar el idioma o la carpeta de descarga. El idioma afecta a la interfaz. El mod sigue usando los campos de descripción en inglés y español.
+
+Studio guarda las preferencias independientemente de los proyectos en `%APPDATA%\RadioMagicStudio\settings.json` o `$XDG_CONFIG_HOME/RadioMagicStudio/settings.json` (normalmente `~/.config/RadioMagicStudio/settings.json`).
+
+## Crear un álbum
+
+1. Arrastra la portada JPG/PNG y el audio local, o usa los botones del editor. Pulsa el título de una pista para editarlo. **Oír** abre el reproductor predeterminado.
+2. Para importar desde internet, pulsa **Descargar** y pega un enlace HTTP o HTTPS de YouTube u otra fuente compatible con yt-dlp. Elige el formato y la carpeta. **Descargar y añadir** incorpora una pista por enlace, con el título de la fuente. Al cancelar no se añade la pista. Usa solo material autorizado. La disponibilidad depende de la fuente y Studio no importa sesiones del navegador.
+3. **FLAC** es la opción recomendada como archivo de trabajo. Evita añadir otra pérdida de calidad antes del procesado, aunque ocupa más espacio y no recupera detalles perdidos en origen. También puedes elegir OGG Vorbis, MP3, WAV, M4A (AAC) u Opus. Las descargas quedan en la carpeta indicada, incluso si quitas una pista del álbum.
+4. Completa el título, ID y ambas descripciones. Usa un ID único de 2 a 24 caracteres alfanuméricos ASCII que empiece por letra. Al actualizar conserva el ID y los números de CD. Guarda el proyecto JSON fuera del mod. Contiene rutas y títulos, sin copias de los archivos.
+5. Cada pista genera cinco capas OGG Vorbis para el mod. **Optimizado** reduce la frecuencia de Tape y Stereo a 24 y 32 kHz. **Clásico** conserva las capas musicales a 48 kHz. Ambos usan Radio y Far a 16 kHz mono.
+6. Comprueba la carpeta y pulsa **Generar pack**. Elige **Generar privado** o **Generar público**. Ambas opciones crean un borrador local `RMAlbum<ID>` con la visibilidad correspondiente en `workshop.txt`. Studio no sube archivos a Steam. Para publicar usa Project Zomboid. Activa RadioMagic antes del álbum.
+7. Studio no sobrescribe álbumes. Para actualizar exporta en otra carpeta y conserva el ID de Workshop original. Reserva espacio para el audio temporal y la salida.
+
+### Detección de carpetas
+
+Ajustes muestra por separado la instalación de Project Zomboid (Steam 108600) y el destino de los borradores. Studio lee las bibliotecas de Steam y comprueba el manifiesto y el directorio del juego. En Windows consulta el registro y las ubicaciones habituales de Steam. La salida predeterminada es `%USERPROFILE%\Zomboid\Workshop`.
+
+En Linux se prioriza `~/Zomboid/Workshop`. Si falta el perfil nativo, se buscan perfiles existentes en Flatpak y Proton. Si todavía no hay perfil, se propone la ruta nativa. Puedes elegir otra carpeta en el editor y volver a la detectada desde Ajustes. Abrir un proyecto conserva su ruta de salida.
 
 ## Desarrollo
 
-La app usa GPUI y rfd. Ejecuta `git submodule update --init` desde la raíz para obtener el DSP de axAudio. En studio usa `cargo +stable build --release --locked`. Para Windows añade FFmpeg x64 en `target/native/win32/ffmpeg` desde la raíz. En Linux usa `studio/package.sh` con appimagetool y FFmpeg en `target/native/linux/ffmpeg`. Para automatizar usa `--export proyecto.json`.
+Desde la raíz ejecuta `git submodule update --init` para obtener el DSP de axAudio. Usa Rust estable. Las acciones de `.github/workflows/studio-release.yml` documentan las dependencias de compilación.
 
-From the repository root run `git submodule update --init`, then `cargo +stable build --manifest-path studio/Cargo.toml --release --locked`. Windows builds need FFmpeg x64 at `target/native/win32/ffmpeg`. Linux packaging uses appimagetool and `target/native/linux/ffmpeg`.
+- Linux · Ejecuta `cargo +stable build --manifest-path studio/Cargo.toml --release --locked`. El binario busca FFmpeg, yt-dlp y Deno a su lado o en PATH. Para empaquetar, coloca FFmpeg en `target/native/linux/ffmpeg`, ejecuta `bash studio/fetch-tools.sh linux` y luego `studio/package.sh` con appimagetool disponible.
+- Windows · Coloca FFmpeg x64 en `target/native/win32/ffmpeg` (sin extensión) y ejecuta `bash studio/fetch-tools.sh win32` con Git Bash. Compila con el mismo comando de Cargo en Windows con MSVC y Windows SDK. Las herramientas se integran en el EXE y se extraen a un directorio temporal para su uso.
+- Pruebas · `cargo +stable test --manifest-path studio/Cargo.toml --locked`. Para la prueba de importación usa una URL de audio de prueba local en `STUDIO_TEST_URL` y añade `-- --include-ignored` al comando. En Linux incluye los ejecutables en PATH.
+- Automatización · `--export proyecto.json` toma el campo `visibility` (`private` o `public`). Los proyectos antiguos sin este campo generan borradores privados.
 
-Incluye Space Grotesk (SIL OFL, véase space-grotesk-LICENSE) y ejecuta FFmpeg como proceso separado. Los binarios de prueba de FFmpeg se obtuvieron de https://github.com/eugeneware/ffmpeg-static/releases/tag/b6.0 y conservan sus licencias. Revisar licencias y código fuente correspondiente antes de redistribuir estos binarios.
+## Componentes
+
+Fuentes [Syne](https://github.com/google/fonts/tree/main/ofl/syne), [IBM Plex Mono](https://github.com/google/fonts/tree/main/ofl/ibmplexmono) y Space Grotesk con SIL OFL. Licencias en `fonts/*-OFL.txt` y `space-grotesk-LICENSE`.
+
+Los paquetes ejecutan [yt-dlp](https://github.com/yt-dlp/yt-dlp/releases/tag/2026.12.12), [Deno](https://github.com/denoland/deno/releases/tag/v2.9.9) y FFmpeg como procesos independientes. El script de descarga fija las versiones de yt-dlp y Deno y verifica SHA-256. Para actualizar, revisa los binarios y cambia versión y sumas de ambas plataformas. FFmpeg de las pruebas locales procede de [ffmpeg-static](https://github.com/eugeneware/ffmpeg-static/releases/tag/b6.0). CI usa [BtbN](https://github.com/BtbN/FFmpeg-Builds). Revisa las licencias y el código fuente correspondientes antes de redistribuir.

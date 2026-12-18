@@ -1,8 +1,9 @@
 use gpui::{Hsla, Rgba, rgb};
 
 /// All 10 official `amayo.me` brand palettes (`DESIGN.md` & `src/routes/layout.css`).
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize, Default)]
 pub enum ThemeId {
+    #[default]
     AmayoPrism,
     NoguchiBlack,
     VioletDusk,
@@ -61,10 +62,26 @@ impl ThemeId {
         };
 
         let is_noguchi = matches!(self, Self::NoguchiBlack);
-        let bg = if is_noguchi { rgb(0x0f131b) } else { rgb(0x08090d) };
-        let surface_base = if is_noguchi { rgb(0x27262a) } else { rgb(0x0e1018) };
-        let surface_sec = if is_noguchi { rgb(0x383b42) } else { rgb(0x171a28) };
-        let overlay = if is_noguchi { rgb(0x18191e) } else { rgb(0x10121c) };
+        let bg = if is_noguchi {
+            rgb(0x0f131b)
+        } else {
+            rgb(0x08090d)
+        };
+        let surface_base = if is_noguchi {
+            rgb(0x27262a)
+        } else {
+            rgb(0x0e1018)
+        };
+        let surface_sec = if is_noguchi {
+            rgb(0x383b42)
+        } else {
+            rgb(0x171a28)
+        };
+        let overlay = if is_noguchi {
+            rgb(0x18191e)
+        } else {
+            rgb(0x10121c)
+        };
 
         let card = mix(surface_base, start, 0.06);
         let card_raised = mix(surface_sec, middle, 0.09);
@@ -86,9 +103,24 @@ impl ThemeId {
             field: field.into(),
             field_hover: field_hover.into(),
             field_focus: field_focus.into(),
-            text_primary: if is_noguchi { rgb(0xf1f3f5) } else { rgb(0xf8fafc) }.into(),
-            text_secondary: if is_noguchi { rgb(0xb8bcc3) } else { rgb(0x94a3b8) }.into(),
-            text_muted: if is_noguchi { rgb(0x7c828d) } else { rgb(0x64748b) }.into(),
+            text_primary: if is_noguchi {
+                rgb(0xf1f3f5)
+            } else {
+                rgb(0xf8fafc)
+            }
+            .into(),
+            text_secondary: if is_noguchi {
+                rgb(0xb8bcc3)
+            } else {
+                rgb(0x94a3b8)
+            }
+            .into(),
+            text_muted: if is_noguchi {
+                rgb(0x7c828d)
+            } else {
+                rgb(0x64748b)
+            }
+            .into(),
             danger: rgb(0xf43f5e).into(),
             warning: rgb(0xf59e0b).into(),
         }

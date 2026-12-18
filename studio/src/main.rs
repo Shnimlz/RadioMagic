@@ -2,8 +2,12 @@
 include!(concat!(env!("OUT_DIR"), "/bindings.rs"));
 
 mod album;
+mod download;
 mod input;
+mod panels;
+mod paths;
 mod render;
+mod settings;
 mod theme;
 
 use album::Album;
@@ -14,11 +18,13 @@ use gpui::{
     prelude::*, px, relative, rgb, size, uniform_list,
 };
 use input::{TextInput, bind_input_keys};
+use panels::Page;
+use settings::Settings;
 use std::{
     borrow::Cow,
     fs,
     path::{Path, PathBuf},
-    sync::mpsc,
+    sync::{Arc, atomic::AtomicBool, mpsc},
     time::Duration,
 };
 use theme::{Palette, ThemeId, mix_hsla};
@@ -36,8 +42,14 @@ struct StudioView {
     es_input: Entity<TextInput>,
     search_input: Entity<TextInput>,
     editing_track: Option<(usize, Entity<TextInput>)>,
-    theme: ThemeId,
-    theme_menu_open: bool,
+    logo: Arc<gpui::Image>,
+    settings: Settings,
+    locations: paths::Locations,
+    page: Page,
+    url_input: Entity<TextInput>,
+    format: download::Format,
+    cancel: Option<Arc<AtomicBool>>,
+    panel_error: Option<String>,
     status_msg: String,
     status_is_error: bool,
     exporting: bool,
@@ -116,19 +128,27 @@ fn pill(text: impl Into<SharedString>, fg: Hsla, bg: Hsla) -> gpui::Div {
         .text_size(px(11.0))
         .font_weight(FontWeight::SEMIBOLD)
         .text_color(fg)
+        .font_family("IBM Plex Mono")
         .child(text.into())
 }
 
 impl StudioView {
-    fn new(album: Album, cx: &mut Context<Self>) -> Self {
-        let theme = ThemeId::AmayoPrism;
+    fn new(album: Album, locations: paths::Locations, cx: &mut Context<Self>) -> Self {
+        let settings = Settings::load();
+        let theme = settings.theme;
+        let l = settings.language;
+        let page = if settings.tour_finished {
+            Page::Editor
+        } else {
+            Page::Tour(0)
+        };
         let p = theme.palette();
 
-        let title_input = cx.new(|cx| TextInput::new(cx, "Midnight Frequency", album.title.clone(), p));
+        let title_input = cx.new(|cx| TextInput::new(cx, l.title_hint(), album.title.clone(), p));
         let id_input = cx.new(|cx| TextInput::new(cx, "Midnight93", album.id.clone(), p));
-        let en_input = cx.new(|cx| TextInput::new(cx, "Music for late-night drives", album.en.clone(), p));
-        let es_input = cx.new(|cx| TextInput::new(cx, "Musica para conducir de noche", album.es.clone(), p));
-        let search_input = cx.new(|cx| TextInput::new(cx, "Filter tracks...", "", p).compact(true));
+        let en_input = cx.new(|cx| TextInput::new(cx, l.english_hint(), album.en.clone(), p));
+        let es_input = cx.new(|cx| TextInput::new(cx, l.spanish_hint(), album.es.clone(), p));
+        let search_input = cx.new(|cx| TextInput::new(cx, l.filter(), "", p).compact(true));
 
         // Re-render parent whenever any input changes so live validation & filter stay instant
         for ent in [&title_input, &id_input, &en_input, &es_input, &search_input] {
@@ -143,9 +163,20 @@ impl StudioView {
             es_input,
             search_input,
             editing_track: None,
-            theme,
-            theme_menu_open: false,
-            status_msg: "Ready · Local processing".into(),
+            logo: Arc::new(gpui::Image::from_bytes(
+                gpui::ImageFormat::Png,
+                include_bytes!("../icon.png").to_vec(),
+            )),
+            settings,
+            locations,
+            page,
+            url_input: cx.new(|cx| TextInput::new(cx, "https://…", "", p)),
+            format: download::Format::default(),
+            cancel: None,
+            panel_error: None,
+            status_msg: l
+                .pick("Ready to edit", "Listo para editar", "Pronto para editar")
+                .into(),
             status_is_error: false,
             exporting: false,
             dialog_open: false,
@@ -188,6 +219,19 @@ impl StudioView {
                     Err(mpsc::TryRecvError::Disconnected) => {
                         let _ = this.update(cx, |studio, cx| {
                             studio.dialog_open = false;
+                            if studio.cancel.take().is_some() {
+                                studio.panel_error = Some(
+                                    studio
+                                        .settings
+                                        .language
+                                        .pick(
+                                            "Download interrupted",
+                                            "Descarga interrumpida",
+                                            "Download interrompido",
+                                        )
+                                        .into(),
+                                );
+                            }
                             cx.notify();
                         });
                         break;
@@ -208,17 +252,17 @@ impl StudioView {
     fn commit_track_edit(&mut self, cx: &mut Context<Self>) {
         if let Some((idx, input)) = self.editing_track.take() {
             let val = input.read(cx).value().trim().to_owned();
-            if !val.is_empty() {
-                if let Some((_, title)) = self.album.tracks.get_mut(idx) {
-                    *title = val;
-                }
+            if !val.is_empty()
+                && let Some((_, title)) = self.album.tracks.get_mut(idx)
+            {
+                *title = val;
             }
         }
     }
 
     fn set_theme(&mut self, theme: ThemeId, cx: &mut Context<Self>) {
-        self.theme = theme;
-        self.theme_menu_open = false;
+        self.settings.theme = theme;
+        self.save_settings();
         let p = theme.palette();
         for ent in [
             &self.title_input,
@@ -226,6 +270,7 @@ impl StudioView {
             &self.en_input,
             &self.es_input,
             &self.search_input,
+            &self.url_input,
         ] {
             ent.update(cx, |inp, cx| {
                 inp.set_palette(p);
@@ -268,7 +313,7 @@ impl StudioView {
             added_tracks += 1;
         }
         if added_tracks > 0 {
-            self.status_msg = format!("Added {added_tracks} track(s) · {} total", self.album.tracks.len());
+            self.status_msg = format!("+{added_tracks} · {} total", self.album.tracks.len());
             self.status_is_error = false;
         }
         cx.notify();
@@ -296,11 +341,22 @@ impl StudioView {
                     if let Some(result) = res {
                         match result {
                             Ok(()) => {
-                                this.status_msg = "Project saved".into();
+                                this.status_msg = this
+                                    .settings
+                                    .language
+                                    .pick("Project saved", "Proyecto guardado", "Projeto salvo")
+                                    .into();
                                 this.status_is_error = false;
                             }
                             Err(e) => {
-                                this.status_msg = format!("Save error · {e}");
+                                this.status_msg = format!(
+                                    "{} · {e}",
+                                    this.settings.language.pick(
+                                        "Save error",
+                                        "Error al guardar",
+                                        "Erro ao salvar"
+                                    )
+                                );
                                 this.status_is_error = true;
                             }
                         }
@@ -315,9 +371,9 @@ impl StudioView {
                         .add_filter("Radio Magic", &["json"])
                         .pick_file()
                         .map(|path| {
-                            fs::read(path)
-                                .map_err(anyhow::Error::from)
-                                .and_then(|b| serde_json::from_slice::<Album>(&b).map_err(anyhow::Error::from))
+                            fs::read(path).map_err(anyhow::Error::from).and_then(|b| {
+                                serde_json::from_slice::<Album>(&b).map_err(anyhow::Error::from)
+                            })
                         })
                 },
                 |this, res, cx| {
@@ -335,12 +391,26 @@ impl StudioView {
                                 this.id_input.update(cx, |i, cx| i.set_value(id, cx));
                                 this.en_input.update(cx, |i, cx| i.set_value(en, cx));
                                 this.es_input.update(cx, |i, cx| i.set_value(es, cx));
-                                this.status_msg =
-                                    format!("Project loaded · {} tracks", this.album.tracks.len());
+                                this.status_msg = format!(
+                                    "{} · {} CD",
+                                    this.settings.language.pick(
+                                        "Project loaded",
+                                        "Proyecto abierto",
+                                        "Projeto aberto"
+                                    ),
+                                    this.album.tracks.len()
+                                );
                                 this.status_is_error = false;
                             }
                             Err(e) => {
-                                this.status_msg = format!("Open error · {e}");
+                                this.status_msg = format!(
+                                    "{} · {e}",
+                                    this.settings.language.pick(
+                                        "Open error",
+                                        "Error al abrir",
+                                        "Erro ao abrir"
+                                    )
+                                );
                                 this.status_is_error = true;
                             }
                         }
@@ -351,11 +421,12 @@ impl StudioView {
     }
 
     fn pick_cover_async(&mut self, cx: &mut Context<Self>) {
+        let l = self.settings.language;
         self.run_dialog(
             cx,
-            || {
+            move || {
                 rfd::FileDialog::new()
-                    .add_filter("Cover", &["png", "jpg", "jpeg"])
+                    .add_filter(l.pick("Cover", "Portada", "Capa"), &["png", "jpg", "jpeg"])
                     .pick_file()
             },
             |this, picked, _| {
@@ -367,12 +438,20 @@ impl StudioView {
     }
 
     fn pick_output_async(&mut self, cx: &mut Context<Self>) {
+        let path = self.album.output.clone();
         self.run_dialog(
             cx,
-            || rfd::FileDialog::new().pick_folder(),
+            move || {
+                let mut dialog = rfd::FileDialog::new();
+                if let Some(dir) = path.ancestors().find(|p| p.is_dir()) {
+                    dialog = dialog.set_directory(dir);
+                }
+                dialog.pick_folder()
+            },
             |this, picked, _| {
                 if let Some(dir) = picked {
                     this.album.output = dir;
+                    this.dest = None;
                 }
             },
         );
@@ -398,7 +477,7 @@ impl StudioView {
     }
 
     fn start_export(&mut self, cx: &mut Context<Self>) {
-        if self.exporting {
+        if self.exporting || self.dialog_open {
             return;
         }
         self.commit_track_edit(cx);
@@ -406,14 +485,19 @@ impl StudioView {
         self.exporting = true;
         self.export_done = 0;
         self.dest = None;
-        self.status_msg = "Preparing album...".into();
+        self.status_msg = self
+            .settings
+            .language
+            .pick("Preparing album…", "Preparando álbum…", "Preparando álbum…")
+            .into();
         self.status_is_error = false;
         cx.notify();
 
         let (tx, rx) = mpsc::channel();
+        let l = self.settings.language;
         let album = self.album.clone();
         std::thread::spawn(move || {
-            let res = album.export(|n, s| {
+            let res = album.export(l, |n, s| {
                 let _ = tx.send(ExportEvent::Layer(n, s));
             });
             let _ = tx.send(ExportEvent::End(res));
@@ -453,16 +537,23 @@ impl StudioView {
                         studio.exporting = false;
                         match final_result {
                             Some(Ok(path)) => {
-                                studio.status_msg = "Album ready. Local private draft created.".into();
+                                studio.status_msg = studio.album.visibility.label(l).into();
                                 studio.status_is_error = false;
                                 studio.dest = Some(path);
                             }
                             Some(Err(e)) => {
-                                studio.status_msg = format!("Error · {e:#}");
+                                studio.status_msg =
+                                    format!("{} · {e:#}", l.pick("Error", "Error", "Erro"));
                                 studio.status_is_error = true;
                             }
                             None => {
-                                studio.status_msg = "Export interrupted".into();
+                                studio.status_msg = l
+                                    .pick(
+                                        "Export interrupted",
+                                        "Exportación interrumpida",
+                                        "Exportação interrompida",
+                                    )
+                                    .into();
                                 studio.status_is_error = true;
                             }
                         }
@@ -479,28 +570,33 @@ impl StudioView {
     }
 
     fn missing_items(&self, cx: &App) -> Vec<&'static str> {
+        let l = self.settings.language;
         let mut missing = Vec::new();
+        if self.album.output.as_os_str().is_empty() {
+            missing.push(l.pick("output folder", "carpeta de salida", "pasta de destino"));
+        }
         if !self.album.cover.is_file() {
-            missing.push("cover");
+            missing.push(l.pick("cover", "portada", "capa"));
         }
         if self.title_input.read(cx).value().trim().is_empty() {
-            missing.push("title");
+            missing.push(l.pick("title", "título", "título"));
         }
         if !is_valid_id(self.id_input.read(cx).value()) {
-            missing.push("valid ID");
+            missing.push(l.pick("valid ID", "ID válido", "ID válido"));
         }
         if self.en_input.read(cx).value().trim().is_empty()
             || self.es_input.read(cx).value().trim().is_empty()
         {
-            missing.push("descriptions");
+            missing.push(l.pick("descriptions", "descripciones", "descrições"));
         }
         if self.album.tracks.is_empty() {
-            missing.push("tracks");
+            missing.push(l.pick("tracks", "pistas", "faixas"));
         }
         missing
     }
 
     fn render_navbar(&self, p: Palette, cx: &mut Context<Self>) -> impl IntoElement {
+        let l = self.settings.language;
         let exporting = self.exporting;
         div()
             .flex()
@@ -532,14 +628,16 @@ impl StudioView {
                     )
                     .child(
                         div()
-                            .text_size(px(17.0))
+                            .font_family("Syne")
+                            .text_size(px(19.0))
                             .font_weight(FontWeight::BOLD)
                             .text_color(p.text_primary)
                             .child("Radio Magic"),
                     )
                     .child(
                         div()
-                            .text_size(px(17.0))
+                            .font_family("Syne")
+                            .text_size(px(19.0))
                             .font_weight(FontWeight::BOLD)
                             .text_color(p.start)
                             .child("Studio"),
@@ -552,8 +650,17 @@ impl StudioView {
                     .items_center()
                     .gap(px(8.0))
                     .child(
+                        panels::button(
+                            "download",
+                            l.pick("Download", "Descargar", "Baixar"),
+                            p,
+                            false,
+                        )
+                        .on_click(cx.listener(|this, _, _, cx| this.navigate(Page::Download, cx))),
+                    )
+                    .child(
                         div()
-                            .id("theme-btn")
+                            .id("settings-btn")
                             .flex()
                             .items_center()
                             .gap(px(6.0))
@@ -565,7 +672,7 @@ impl StudioView {
                             .text_color(p.text_secondary)
                             .hover(move |s| s.bg(p.card_hover).text_color(p.text_primary))
                             .on_click(cx.listener(|this, _, _, cx| {
-                                this.theme_menu_open = !this.theme_menu_open;
+                                this.navigate(Page::Settings, cx);
                                 cx.notify();
                             }))
                             .child(
@@ -577,7 +684,7 @@ impl StudioView {
                                     .child(div().size(px(6.0)).rounded_full().bg(p.middle))
                                     .child(div().size(px(6.0)).rounded_full().bg(p.end)),
                             )
-                            .child(self.theme.name()),
+                            .child(l.pick("Settings", "Ajustes", "Configurações")),
                     )
                     .child(
                         div()
@@ -596,7 +703,7 @@ impl StudioView {
                                     this.open_or_save_project(false, cx);
                                 }))
                             })
-                            .child("Open"),
+                            .child(l.pick("Open", "Abrir", "Abrir")),
                     )
                     .child(
                         div()
@@ -615,12 +722,13 @@ impl StudioView {
                                     this.open_or_save_project(true, cx);
                                 }))
                             })
-                            .child("Save Project"),
+                            .child(l.pick("Save Project", "Guardar proyecto", "Salvar projeto")),
                     ),
             )
     }
 
     fn render_left_card(&self, p: Palette, cx: &mut Context<Self>) -> impl IntoElement {
+        let l = self.settings.language;
         let title_val = self.title_input.read(cx).value().to_owned();
         let id_val = self.id_input.read(cx).value().to_owned();
         let en_val = self.en_input.read(cx).value().to_owned();
@@ -641,10 +749,12 @@ impl StudioView {
         div()
             .flex()
             .flex_col()
+            .id("album-details")
+            .overflow_y_scroll()
             .w(px(368.0))
             .flex_shrink_0()
-            .p(px(18.0))
-            .gap(px(10.0))
+            .p(px(14.0))
+            .gap(px(7.0))
             .rounded(px(16.0))
             .bg(p.card)
             .shadow(card_shadow())
@@ -659,12 +769,20 @@ impl StudioView {
                             .text_size(px(16.0))
                             .font_weight(FontWeight::BOLD)
                             .text_color(p.text_primary)
-                            .child("Album Details"),
+                            .child(l.pick("Album Details", "Datos del álbum", "Dados do álbum")),
                     )
                     .child(if has_cover {
-                        pill("Cover ready", p.end, p.end.opacity(0.14))
+                        pill(
+                            l.pick("Cover ready", "Con portada", "Com capa"),
+                            p.end,
+                            p.end.opacity(0.14),
+                        )
                     } else {
-                        pill("No cover", p.text_muted, p.field)
+                        pill(
+                            l.pick("No cover", "Sin portada", "Sem capa"),
+                            p.text_muted,
+                            p.field,
+                        )
                     }),
             )
             // Cover picker row
@@ -676,7 +794,7 @@ impl StudioView {
                     .child(
                         div()
                             .id("cover-preview")
-                            .size(px(80.0))
+                            .size(px(72.0))
                             .flex_shrink_0()
                             .rounded(px(14.0))
                             .overflow_hidden()
@@ -692,7 +810,7 @@ impl StudioView {
                             })
                             .child(if has_cover {
                                 img(self.album.cover.clone())
-                                    .size(px(80.0))
+                                    .size(px(72.0))
                                     .object_fit(ObjectFit::Cover)
                                     .rounded(px(14.0))
                                     .into_any_element()
@@ -742,14 +860,19 @@ impl StudioView {
                                             this.pick_cover_async(cx);
                                         }))
                                     })
-                                    .child(if has_cover { "Change Cover" } else { "Choose Cover" }),
+                                    .child(if has_cover {
+                                        l.pick("Change Cover", "Cambiar portada", "Trocar capa")
+                                    } else {
+                                        l.pick("Choose Cover", "Elegir portada", "Escolher capa")
+                                    }),
                             )
-                            .child(
-                                div()
-                                    .text_size(px(11.0))
-                                    .text_color(p.text_muted)
-                                    .child("PNG or JPG · 1:1 center crop"),
-                            )
+                            .child(div().text_size(px(11.0)).text_color(p.text_muted).child(
+                                l.pick(
+                                    "PNG or JPG · 1:1 center crop",
+                                    "PNG o JPG · Recorte 1:1",
+                                    "PNG ou JPG · Corte 1:1",
+                                ),
+                            ))
                             .when_some(cover_name, |el, name| {
                                 el.child(
                                     div()
@@ -757,10 +880,7 @@ impl StudioView {
                                         .items_center()
                                         .gap(px(6.0))
                                         .child(
-                                            div()
-                                                .text_size(px(11.0))
-                                                .text_color(p.end)
-                                                .child(name),
+                                            div().text_size(px(11.0)).text_color(p.end).child(name),
                                         )
                                         .child(
                                             div()
@@ -785,9 +905,13 @@ impl StudioView {
             )
             // Album Title
             .child(self.render_labeled_field(
-                "Album Title",
+                l.pick("Album Title", "Título del álbum", "Título do álbum"),
                 if title_val.trim().is_empty() {
-                    pill("Required", p.text_muted, p.field)
+                    pill(
+                        l.pick("Required", "Obligatorio", "Obrigatório"),
+                        p.text_muted,
+                        p.field,
+                    )
                 } else {
                     pill("OK", p.end, p.end.opacity(0.14))
                 },
@@ -796,39 +920,59 @@ impl StudioView {
                 p,
             ))
             // Stable ID + Auto button
-            .child(self.render_labeled_field(
-                "Stable ID",
-                if id_val.is_empty() {
-                    pill("2-24 chars", p.text_muted, p.field)
-                } else if id_valid {
-                    pill(id_preview, p.end, p.end.opacity(0.14))
-                } else {
-                    pill("Letter + 2-24", p.warning, p.warning.opacity(0.16))
-                },
-                Some(
-                    div()
-                        .id("btn-auto-id")
-                        .px(px(7.0))
-                        .py(px(2.0))
-                        .rounded(px(6.0))
-                        .text_size(px(11.0))
-                        .font_weight(FontWeight::MEDIUM)
-                        .text_color(p.text_secondary)
-                        .cursor_pointer()
-                        .hover(move |s| s.bg(p.card_hover).text_color(p.text_primary))
-                        .on_click(cx.listener(|this, _, _, cx| {
-                            let generated = derive_id_from_title(this.title_input.read(cx).value());
-                            this.id_input.update(cx, |inp, cx| inp.set_value(generated, cx));
-                            cx.notify();
-                        }))
-                        .child("Auto"),
+            .child(
+                self.render_labeled_field(
+                    l.pick("Stable ID", "ID permanente", "ID permanente"),
+                    if id_val.is_empty() {
+                        pill(
+                            l.pick("2-24 chars", "2–24 caracteres", "2–24 caracteres"),
+                            p.text_muted,
+                            p.field,
+                        )
+                    } else if id_valid {
+                        pill(id_preview, p.end, p.end.opacity(0.14))
+                    } else {
+                        pill(
+                            l.pick(
+                                "Start with a letter",
+                                "Inicia con letra",
+                                "Comece com letra",
+                            ),
+                            p.warning,
+                            p.warning.opacity(0.16),
+                        )
+                    },
+                    Some(
+                        div()
+                            .id("btn-auto-id")
+                            .px(px(7.0))
+                            .py(px(2.0))
+                            .rounded(px(6.0))
+                            .text_size(px(11.0))
+                            .font_weight(FontWeight::MEDIUM)
+                            .text_color(p.text_secondary)
+                            .cursor_pointer()
+                            .hover(move |s| s.bg(p.card_hover).text_color(p.text_primary))
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                let generated =
+                                    derive_id_from_title(this.title_input.read(cx).value());
+                                this.id_input
+                                    .update(cx, |inp, cx| inp.set_value(generated, cx));
+                                cx.notify();
+                            }))
+                            .child("Auto"),
+                    ),
+                    self.id_input.clone(),
+                    p,
                 ),
-                self.id_input.clone(),
-                p,
-            ))
+            )
             // English Description
             .child(self.render_labeled_field(
-                "English Description",
+                l.pick(
+                    "English Description",
+                    "Descripción en inglés",
+                    "Descrição em inglês",
+                ),
                 if en_val.trim().is_empty() {
                     pill("EN", p.text_muted, p.field)
                 } else {
@@ -840,7 +984,11 @@ impl StudioView {
             ))
             // Spanish Description
             .child(self.render_labeled_field(
-                "Spanish Description",
+                l.pick(
+                    "Spanish Description",
+                    "Descripción en español",
+                    "Descrição em espanhol",
+                ),
                 if es_val.trim().is_empty() {
                     pill("ES", p.text_muted, p.field)
                 } else {
@@ -867,10 +1015,18 @@ impl StudioView {
                                     .text_size(px(12.0))
                                     .font_weight(FontWeight::SEMIBOLD)
                                     .text_color(p.text_secondary)
-                                    .child("Output Folder"),
+                                    .child(l.pick(
+                                        "Output Folder",
+                                        "Carpeta de salida",
+                                        "Pasta de destino",
+                                    )),
                             )
                             .when(dest_exists, |el| {
-                                el.child(pill("Already exists", p.warning, p.warning.opacity(0.16)))
+                                el.child(pill(
+                                    l.pick("Already exists", "Ya existe", "Já existe"),
+                                    p.warning,
+                                    p.warning.opacity(0.16),
+                                ))
                             }),
                     )
                     .child(
@@ -908,7 +1064,7 @@ impl StudioView {
                                     .bg(p.card_raised)
                                     .text_size(px(11.5))
                                     .text_color(p.text_primary)
-                                    .child("Browse"),
+                                    .child(l.pick("Browse", "Elegir", "Escolher")),
                             ),
                     ),
             )
@@ -951,6 +1107,7 @@ impl StudioView {
     }
 
     fn render_right_card(&self, p: Palette, cx: &mut Context<Self>) -> impl IntoElement {
+        let l = self.settings.language;
         let total_tracks = self.album.tracks.len();
         let query = self.search_input.read(cx).value().trim().to_lowercase();
         let filtered: Vec<usize> = self
@@ -993,7 +1150,7 @@ impl StudioView {
                                     .text_size(px(16.0))
                                     .font_weight(FontWeight::BOLD)
                                     .text_color(p.text_primary)
-                                    .child("Tracks"),
+                                    .child(l.pick("Tracks", "Pistas", "Faixas")),
                             )
                             .child(pill(
                                 format!("{total_tracks} CD"),
@@ -1001,7 +1158,7 @@ impl StudioView {
                                 p.start.opacity(0.16),
                             ))
                             .child(pill(
-                                format!("{} OGG", total_tracks * 10),
+                                format!("{} OGG", total_tracks * 5),
                                 p.end,
                                 p.end.opacity(0.14),
                             )),
@@ -1012,7 +1169,7 @@ impl StudioView {
                             .items_center()
                             .gap(px(8.0))
                             .when(total_tracks > 0, |el| {
-                                el.child(div().w(px(170.0)).child(self.search_input.clone()))
+                                el.child(div().w(px(128.0)).child(self.search_input.clone()))
                                     .child(
                                         div()
                                             .id("btn-clear-tracks")
@@ -1029,12 +1186,12 @@ impl StudioView {
                                                 el.on_click(cx.listener(|this, _, _, cx| {
                                                     this.album.tracks.clear();
                                                     this.editing_track = None;
-                                                    this.status_msg = "Track list cleared".into();
+                                                    this.status_msg = this.settings.language.pick("Track list cleared", "Lista vaciada", "Lista limpa").into();
                                                     this.status_is_error = false;
                                                     cx.notify();
                                                 }))
                                             })
-                                            .child("Clear"),
+                                            .child(l.pick("Clear", "Vaciar", "Limpar")),
                                     )
                             })
                             .child(
@@ -1058,7 +1215,7 @@ impl StudioView {
                                             this.pick_tracks_async(cx);
                                         }))
                                     })
-                                    .child("+ Add Tracks"),
+                                    .child(l.pick("+ Add Tracks", "+ Añadir", "+ Adicionar")),
                             ),
                     ),
             )
@@ -1066,7 +1223,7 @@ impl StudioView {
             .child(
                 div()
                     .flex_1()
-                    .min_h(px(220.0))
+                    .min_h(px(140.0))
                     .w_full()
                     .rounded(px(14.0))
                     .bg(p.field.opacity(0.75))
@@ -1082,7 +1239,7 @@ impl StudioView {
                             .justify_center()
                             .text_size(px(13.0))
                             .text_color(p.text_muted)
-                            .child("No tracks match your filter.")
+                            .child(l.pick("No tracks match your filter.", "Ninguna pista coincide con el filtro.", "Nenhuma faixa corresponde ao filtro."))
                             .into_any_element()
                     } else {
                         let filtered_rc = std::rc::Rc::new(filtered);
@@ -1090,7 +1247,7 @@ impl StudioView {
                             "tracks-virtual-list",
                             filtered_len,
                             cx.processor(move |this, range: std::ops::Range<usize>, _window, cx| {
-                                let p = this.theme.palette();
+                                let p = this.settings.theme.palette();
                                 let mut rows = Vec::with_capacity(range.len());
                                 for vis_idx in range {
                                     let real_idx = filtered_rc[vis_idx];
@@ -1143,7 +1300,7 @@ impl StudioView {
                                                                 open_path(&path_clone);
                                                             }
                                                         })
-                                                        .child("Play"),
+                                                        .child(l.pick("Play", "Oír", "Ouvir")),
                                                 )
                                                 .child(if is_editing {
                                                     let edit_ent = this
@@ -1175,7 +1332,7 @@ impl StudioView {
                                                                         cx.notify();
                                                                     },
                                                                 ))
-                                                                .child("Done"),
+                                                                .child(l.pick("Done", "Listo", "Pronto")),
                                                         )
                                                         .into_any_element()
                                                 } else {
@@ -1190,7 +1347,7 @@ impl StudioView {
                                                         .on_click(cx.listener(
                                                             move |this, _, window, cx| {
                                                                 this.commit_track_edit(cx);
-                                                                let pal = this.theme.palette();
+                                                                let pal = this.settings.theme.palette();
                                                                 let current = this
                                                                     .album
                                                                     .tracks
@@ -1200,7 +1357,7 @@ impl StudioView {
                                                                 let inp = cx.new(|cx| {
                                                                     TextInput::new(
                                                                         cx,
-                                                                        "Track title",
+                                                                        l.pick("Track title", "Título de pista", "Título da faixa"),
                                                                         current,
                                                                         pal,
                                                                     )
@@ -1246,7 +1403,7 @@ impl StudioView {
                                                                         }
                                                                     },
                                                                 ))
-                                                                .child("Up"),
+                                                                .child(l.pick("Up", "Subir", "Subir")),
                                                         )
                                                         .child(
                                                             div()
@@ -1275,7 +1432,7 @@ impl StudioView {
                                                                         }
                                                                     },
                                                                 ))
-                                                                .child("Dn"),
+                                                                .child(l.pick("Dn", "Bajar", "Descer")),
                                                         )
                                                         .child(
                                                             div()
@@ -1353,7 +1510,7 @@ impl StudioView {
                                         this.album.compact = true;
                                         cx.notify();
                                     }))
-                                    .child("Optimized"),
+                                    .child(l.pick("Optimized", "Optimizado", "Otimizado")),
                             )
                             .child(
                                 div()
@@ -1380,29 +1537,29 @@ impl StudioView {
                                         this.album.compact = false;
                                         cx.notify();
                                     }))
-                                    .child("Classic"),
+                                    .child(l.pick("Classic", "Clásico", "Clássico")),
                             ),
                     )
                     .child(
                         div()
                             .flex()
-                            .flex_col()
+                            .flex_col().flex_1().min_w_0()
                             .gap(px(2.0))
                             .child(
                                 div()
                                     .text_size(px(11.5))
                                     .text_color(p.text_secondary)
                                     .child(if compact {
-                                        "5 layers/track · Radio & Far 16 kHz mono, Tape 24 kHz, Stereo 32 kHz."
+                                        l.pick("5 layers/track · Radio & Far 16 kHz mono, Tape 24 kHz, Stereo 32 kHz.", "5 capas · Radio y Far 16 kHz mono, Tape 24 kHz, Stereo 32 kHz.", "5 camadas · Radio e Far 16 kHz mono, Tape 24 kHz, Stereo 32 kHz.")
                                     } else {
-                                        "5 layers/track · 48 kHz stereo music, 16 kHz mono Radio & Far."
+                                        l.pick("5 layers/track · 48 kHz stereo music, 16 kHz mono Radio & Far.", "5 capas · Música a 48 kHz estéreo, Radio y Far a 16 kHz mono.", "5 camadas · Música a 48 kHz estéreo, Radio e Far a 16 kHz mono.")
                                     }),
                             )
                             .child(
                                 div()
                                     .text_size(px(11.0))
                                     .text_color(p.text_muted)
-                                    .child("Track order defines CD IDs. Keep numbering when updating packs."),
+                                    .child(l.pick("Track order defines CD IDs. Keep numbering when updating packs.", "El orden fija los ID de los CD. Consérvalo al actualizar.", "A ordem define os IDs dos CDs. Mantenha a numeração ao atualizar.")),
                             ),
                     ),
             )
@@ -1412,7 +1569,7 @@ impl StudioView {
                     div()
                         .text_size(px(11.5))
                         .text_color(p.text_muted)
-                        .child(format!("Missing: {}", missing.join(" · "))),
+                        .child(format!("{} · {}", l.pick("Missing","Falta","Falta"), missing.join(" · "))),
                 )
             })
             .child(
@@ -1430,22 +1587,22 @@ impl StudioView {
                     .text_size(px(14.5))
                     .font_weight(FontWeight::BOLD)
                     .text_color(rgb(0xffffff))
-                    .cursor_pointer()
-                    .hover(|s| s.opacity(0.92))
-                    .when(!exporting, |el| {
-                        el.on_click(cx.listener(|this, _, _, cx| {
-                            this.start_export(cx);
+                    .when(!missing.is_empty(), |el| el.bg(p.card_raised).text_color(p.text_secondary))
+                    .when(!exporting && missing.is_empty(), |el| {
+                        el.cursor_pointer().hover(|s| s.opacity(0.92)).on_click(cx.listener(|this, _, _, cx| {
+                            this.navigate(Page::Visibility, cx);
                         }))
                     })
                     .child(if exporting {
-                        "Exporting pack..."
+                        l.pick("Exporting pack...", "Generando pack…", "Gerando pacote…")
                     } else {
-                        "Generate Private Pack"
+                        l.pick("Generate pack", "Generar pack", "Gerar pacote")
                     }),
             )
     }
 
     fn render_empty_waveform(&self, p: Palette) -> impl IntoElement {
+        let l = self.settings.language;
         const BARS: usize = 36;
         div()
             .size_full()
@@ -1470,20 +1627,16 @@ impl StudioView {
                             mix_hsla(p.middle, p.end, (t - 0.5) * 2.0)
                         };
                         let dur_ms = 900 + (i as u64 % 7) * 180;
-                        div()
-                            .w(px(3.5))
-                            .rounded(px(2.0))
-                            .bg(col)
-                            .with_animation(
-                                ("bar", i),
-                                Animation::new(Duration::from_millis(dur_ms))
-                                    .repeat()
-                                    .with_easing(bounce(ease_in_out)),
-                                move |el, delta| {
-                                    let h = (base * (0.45 + 0.65 * delta)).clamp(6.0, 56.0);
-                                    el.h(px(h))
-                                },
-                            )
+                        div().w(px(3.5)).rounded(px(2.0)).bg(col).with_animation(
+                            ("bar", i),
+                            Animation::new(Duration::from_millis(dur_ms))
+                                .repeat()
+                                .with_easing(bounce(ease_in_out)),
+                            move |el, delta| {
+                                let h = (base * (0.45 + 0.65 * delta)).clamp(6.0, 56.0);
+                                el.h(px(h))
+                            },
+                        )
                     })),
             )
             .child(
@@ -1491,7 +1644,11 @@ impl StudioView {
                     .text_size(px(14.5))
                     .font_weight(FontWeight::SEMIBOLD)
                     .text_color(p.text_primary)
-                    .child("Drag & drop audio files or cover art here"),
+                    .child(l.pick(
+                        "Drag & drop audio files or cover art here",
+                        "Arrastra aquí el audio o la portada",
+                        "Arraste o áudio ou a capa aqui",
+                    )),
             )
             .child(
                 div()
@@ -1502,6 +1659,7 @@ impl StudioView {
     }
 
     fn render_footer(&self, p: Palette, _cx: &mut Context<Self>) -> impl IntoElement {
+        let l = self.settings.language;
         let total_layers = (self.album.tracks.len() * 5).max(1) as f32;
         let progress = (self.export_done as f32 / total_layers).clamp(0.0, 1.0);
         let dest = self.dest.clone();
@@ -1525,11 +1683,16 @@ impl StudioView {
                             .flex()
                             .items_center()
                             .gap(px(8.0))
-                            .child(div().size(px(7.0)).rounded_full().bg(if self.status_is_error {
-                                p.danger
-                            } else {
-                                p.end
-                            }))
+                            .child(
+                                div()
+                                    .size(px(7.0))
+                                    .rounded_full()
+                                    .bg(if self.status_is_error {
+                                        p.danger
+                                    } else {
+                                        p.end
+                                    }),
+                            )
                             .child(
                                 div()
                                     .text_size(px(12.5))
@@ -1560,7 +1723,7 @@ impl StudioView {
                             .cursor_pointer()
                             .hover(move |s| s.bg(p.card_hover))
                             .on_click(move |_, _, _| open_path(&path))
-                            .child("Open Folder")
+                            .child(l.pick("Open Folder", "Abrir carpeta", "Abrir pasta"))
                             .into_any_element()
                     } else {
                         div().into_any_element()
@@ -1588,67 +1751,15 @@ impl StudioView {
                 )
             })
     }
-
-    fn render_theme_popover(&self, p: Palette, cx: &mut Context<Self>) -> impl IntoElement {
-        div()
-            .absolute()
-            .top(px(68.0))
-            .right(px(18.0))
-            .w(px(210.0))
-            .p(px(10.0))
-            .rounded(px(14.0))
-            .bg(p.overlay)
-            .shadow(card_shadow())
-            .flex()
-            .flex_col()
-            .gap(px(3.0))
-            .child(
-                div()
-                    .px(px(8.0))
-                    .pb(px(4.0))
-                    .text_size(px(10.5))
-                    .font_weight(FontWeight::BOLD)
-                    .text_color(p.text_muted)
-                    .child("AMAYO PALETTE"),
-            )
-            .children(ThemeId::ALL.into_iter().map(|tid| {
-                let tp = tid.palette();
-                let active = tid == self.theme;
-                div()
-                    .id(("theme", tid as usize))
-                    .flex()
-                    .items_center()
-                    .gap(px(8.0))
-                    .px(px(8.0))
-                    .py(px(6.0))
-                    .rounded(px(8.0))
-                    .cursor_pointer()
-                    .when(active, |el| el.bg(tp.start.opacity(0.22)))
-                    .hover(move |s| s.bg(p.card_hover))
-                    .on_click(cx.listener(move |this, _, _, cx| {
-                        this.set_theme(tid, cx);
-                    }))
-                    .child(
-                        div()
-                            .flex()
-                            .gap(px(3.0))
-                            .child(div().size(px(7.0)).rounded_full().bg(tp.start))
-                            .child(div().size(px(7.0)).rounded_full().bg(tp.middle))
-                            .child(div().size(px(7.0)).rounded_full().bg(tp.end)),
-                    )
-                    .child(
-                        div()
-                            .text_size(px(12.5))
-                            .text_color(if active { rgb(0xffffff).into() } else { p.text_primary })
-                            .child(tid.name()),
-                    )
-            }))
-    }
 }
 
 impl Render for StudioView {
     fn render(&mut self, _window: &mut Window, cx: &mut Context<Self>) -> impl IntoElement {
-        let p = self.theme.palette();
+        let l = self.settings.language;
+        let p = self.settings.theme.palette();
+        if self.page != Page::Editor {
+            return self.render_panel(p, cx).into_any_element();
+        }
         let ready = self.missing_items(cx).is_empty();
 
         div()
@@ -1658,7 +1769,7 @@ impl Render for StudioView {
             .font_family("Space Grotesk")
             .text_color(p.text_primary)
             .on_drop(cx.listener(|this, paths: &ExternalPaths, _window, cx| {
-                if !this.exporting {
+                if !this.exporting && !this.dialog_open {
                     this.add_paths(paths.paths().to_vec(), cx);
                 }
             }))
@@ -1714,17 +1825,42 @@ impl Render for StudioView {
                                     .gap(px(10.0))
                                     .child(
                                         div()
-                                            .text_size(px(24.0))
+                                            .font_family("Syne")
+                                            .text_size(px(26.0))
                                             .font_weight(FontWeight::BOLD)
                                             .text_color(p.text_primary)
-                                            .child("Create Album"),
+                                            .child(l.pick(
+                                                "Create Album",
+                                                "Crear álbum",
+                                                "Criar álbum",
+                                            )),
                                     )
-                                    .child(pill("99.4 FM · axAudio DSP", p.end, p.end.opacity(0.13))),
+                                    .child(pill(
+                                        "99.4 FM · axAudio DSP",
+                                        p.end,
+                                        p.end.opacity(0.13),
+                                    )),
                             )
                             .child(if ready {
-                                pill("Ready to export", p.end, p.end.opacity(0.16))
+                                pill(
+                                    l.pick(
+                                        "Ready to export",
+                                        "Listo para exportar",
+                                        "Pronto para exportar",
+                                    ),
+                                    p.end,
+                                    p.end.opacity(0.16),
+                                )
                             } else {
-                                pill("100% local processing", p.text_secondary, p.card_raised)
+                                pill(
+                                    l.pick(
+                                        "Local processing",
+                                        "Procesamiento local",
+                                        "Processamento local",
+                                    ),
+                                    p.text_secondary,
+                                    p.card_raised,
+                                )
                             }),
                     )
                     // 2-column workspace
@@ -1740,7 +1876,7 @@ impl Render for StudioView {
                     )
                     .child(self.render_footer(p, cx)),
             )
-            .when(self.theme_menu_open, |el| el.child(self.render_theme_popover(p, cx)))
+            .into_any_element()
     }
 }
 
@@ -1752,7 +1888,10 @@ fn main() {
     {
         let result = (|| -> anyhow::Result<()> {
             let a: Album = serde_json::from_slice(&fs::read(path)?)?;
-            println!("{}", a.export(|_, _| {})?.display());
+            println!(
+                "{}",
+                a.export(Settings::load().language, |_, _| {})?.display()
+            );
             Ok(())
         })();
         if let Err(e) = result {
@@ -1762,25 +1901,26 @@ fn main() {
         return;
     }
 
-    let mut album = Album::default();
-    album.compact = true;
-    album.output = PathBuf::from(
-        std::env::var_os(if cfg!(windows) { "USERPROFILE" } else { "HOME" }).unwrap_or_default(),
-    )
-    .join("Zomboid/Workshop");
+    let locations = paths::Locations::detect();
+    let mut album = Album {
+        compact: true,
+        output: locations.workshop.clone().unwrap_or_default(),
+        ..Album::default()
+    };
 
-    if let Some(file) = std::env::args_os().nth(1) {
-        if let Ok(bytes) = fs::read(file) {
-            if let Ok(loaded) = serde_json::from_slice(&bytes) {
-                album = loaded;
-            }
-        }
+    if let Some(file) = std::env::args_os().nth(1)
+        && let Ok(bytes) = fs::read(file)
+        && let Ok(loaded) = serde_json::from_slice(&bytes)
+    {
+        album = loaded;
     }
 
     gpui_platform::application().run(move |cx: &mut App| {
-        let _ = cx
-            .text_system()
-            .add_fonts(vec![Cow::Borrowed(include_bytes!("../space-grotesk.ttf"))]);
+        let _ = cx.text_system().add_fonts(vec![
+            Cow::Borrowed(include_bytes!("../space-grotesk.ttf")),
+            Cow::Borrowed(include_bytes!("../fonts/Syne.ttf")),
+            Cow::Borrowed(include_bytes!("../fonts/IBMPlexMono-Medium.ttf")),
+        ]);
         bind_input_keys(cx);
 
         cx.on_window_closed(|cx, _| {
@@ -1804,14 +1944,14 @@ fn main() {
 
         let initial_album = album.clone();
         let open_task = cx.open_window(options, move |_window, cx| {
-            cx.new(|cx| StudioView::new(initial_album, cx))
+            cx.new(|cx| StudioView::new(initial_album, locations, cx))
         });
         cx.spawn(async move |cx| {
             if let Err(err) = open_task.await {
                 let msg = format!("Radio Magic Studio failed to open window: {err:#}\n");
                 eprint!("{msg}");
                 let _ = fs::write("/tmp/radio-magic-studio.log", msg);
-                let _ = cx.update(|cx| cx.quit());
+                cx.update(|cx| cx.quit());
             }
         })
         .detach();
