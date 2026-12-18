@@ -97,25 +97,148 @@ local function transmission(a, b)
     return 1
 end
 
--- Detailed edge transmission classifying windows, doors, walls, and open paths
--- to model house vs outside vs car muffle accurately.
+local function matchMaterialText(raw)
+    if type(raw) ~= "string" or raw == "" then return nil end
+    local s = string.lower(raw)
+    if string.find(s, "glass", 1, true) or string.find(s, "storefront", 1, true) then
+        return "glass"
+    end
+    if string.find(s, "carpet", 1, true) or string.find(s, "rug", 1, true) or string.find(s, "fabric", 1, true) then
+        return "carpet"
+    end
+    if string.find(s, "metal", 1, true) or string.find(s, "steel", 1, true)
+        or string.find(s, "iron", 1, true) or string.find(s, "corrugated", 1, true)
+        or string.find(s, "garage", 1, true) then
+        return "metal"
+    end
+    if string.find(s, "brick", 1, true) or string.find(s, "concrete", 1, true)
+        or string.find(s, "cement", 1, true) or string.find(s, "stone", 1, true)
+        or string.find(s, "cinder", 1, true) or string.find(s, "masonry", 1, true)
+        or string.find(s, "ceramic", 1, true) then
+        return "masonry"
+    end
+    if string.find(s, "grass", 1, true) or string.find(s, "dirt", 1, true)
+        or string.find(s, "soil", 1, true) or string.find(s, "sand", 1, true)
+        or string.find(s, "gravel", 1, true) or string.find(s, "forest", 1, true) then
+        return "soft_ground"
+    end
+    if string.find(s, "wood", 1, true) or string.find(s, "plank", 1, true)
+        or string.find(s, "log", 1, true) or string.find(s, "lumber", 1, true)
+        or string.find(s, "plywood", 1, true) or string.find(s, "timber", 1, true) then
+        return "wood"
+    end
+    if string.find(s, "tile", 1, true) then
+        return "masonry"
+    end
+    return nil
+end
+
+local PROP_KEYS = { "FootstepMaterial", "FloorMaterial", "Material", "MaterialType", "WallType", "ThumpSound" }
+
+function Env.classifyMaterial(obj)
+    if not obj then return "default" end
+    local sprite = obj.getSprite and obj:getSprite() or nil
+    local props = (sprite and sprite.getProperties and sprite:getProperties())
+        or (obj.getProperties and obj:getProperties())
+        or nil
+    if props and props.get then
+        for i = 1, #PROP_KEYS do
+            local hit = matchMaterialText(props:get(PROP_KEYS[i]))
+            if hit then return hit end
+        end
+    end
+    local name = (sprite and sprite.getName and sprite:getName())
+        or (obj.getTextureName and obj:getTextureName())
+        or nil
+    return matchMaterialText(name) or "default"
+end
+
+function Env.classifyFloor(sq)
+    local floor = sq and sq.getFloor and sq:getFloor() or nil
+    if not floor then return "default" end
+    return Env.classifyMaterial(floor)
+end
+
+local WALL_PROFILES = {
+    wood = { 0.49, 0.58 },
+    metal = { 0.38, 0.72 },
+    masonry = { 0.32, 0.78 },
+    glass = { 0.68, 0.36 },
+    default = { 0.42, 0.66 },
+}
+
+local DOOR_PROFILES = {
+    glass = { 0.70, 0.36 },
+    metal = { 0.50, 0.58 },
+    wood = { 0.58, 0.48 },
+    default = { 0.58, 0.48 },
+}
+
+-- Subtle reflection/absorption bias per floor surface (no realtime DSP exists in Lua).
+local FLOOR_BIAS = {
+    metal = { 0.04, -0.07 },
+    masonry = { 0.02, -0.04 },
+    wood = { -0.01, 0.03 },
+    carpet = { -0.04, 0.10 },
+    soft_ground = { -0.02, 0.05 },
+    default = { 0, 0 },
+}
+
+local function findWallObject(a, b)
+    if not a or not b or not a.getX or not b.getX then return nil end
+    local ax, ay = a:getX(), a:getY()
+    local bx, by = b:getX(), b:getY()
+    if bx == ax + 1 and b.getWall then
+        return b:getWall(false)
+    elseif bx == ax - 1 and a.getWall then
+        return a:getWall(false)
+    elseif by == ay + 1 and b.getWall then
+        return b:getWall(true)
+    elseif by == ay - 1 and a.getWall then
+        return a:getWall(true)
+    end
+    return nil
+end
+
+-- Detailed edge transmission classifying windows, curtains, doors, walls, and
+-- materials to model house vs outside vs car muffle accurately.
 local function transmissionDetailed(a, b)
     if not a or not b then return 1, 0, nil end
     local window = a:getWindowTo(b)
     if window then
+        local curtain = window.HasCurtains and window:HasCurtains() or nil
+        local curtainClosed = curtain ~= nil and curtain.IsOpen ~= nil and not curtain:IsOpen()
         if window:isOpen() or window:isSmashed() or window:isDestroyed() then
+            if curtainClosed then
+                return 0.86, 0.22, "open_window"
+            end
             return 0.95, 0.08, "open_window"
+        end
+        if curtainClosed then
+            return 0.65, 0.44, "closed_window"
         end
         return 0.72, 0.34, "closed_window"
     end
-    if a:getDoorTo(b) then
+    local door = a:getDoorTo(b)
+    if door then
         if a:isDoorBlockedTo(b) then
-            return 0.58, 0.48, "closed_door"
+            local mat = (type(door) == "table" or type(door) == "userdata") and Env.classifyMaterial(door) or "default"
+            local prof = DOOR_PROFILES[mat] or DOOR_PROFILES.default
+            local g, m = prof[1], prof[2]
+            if (type(door) == "table" or type(door) == "userdata") and door.HasCurtains and door:HasCurtains()
+                and door.isCurtainOpen and not door:isCurtainOpen() then
+                g = math.max(0.25, g - 0.04)
+                m = math.min(0.95, m + 0.08)
+            end
+            return g, m, "closed_door"
         end
         return 0.98, 0.04, "open_door"
     end
     if a:isWallTo(b) then
-        return 0.42, 0.66, "wall"
+        local wall = findWallObject(a, b)
+        local mat = wall and Env.classifyMaterial(wall) or "default"
+        local prof = WALL_PROFILES[mat] or WALL_PROFILES.default
+        return prof[1], prof[2], "wall"
     end
     return 1, 0, nil
 end
@@ -171,10 +294,8 @@ local function findNearbyOpenPortal(cell, hitX, hitY, z, hitRoomA, hitRoomB)
                             if kind == "open_window" or kind == "open_door" then
                                 local dist = math.sqrt(dx * dx + dy * dy)
                                 local falloff = 1 / (1 + 0.16 * dist)
-                                local baseGain = kind == "open_door" and 0.96 or 0.92
-                                local baseClear = kind == "open_door" and 0.94 or 0.90
-                                local bg = baseGain * falloff
-                                local bm = 1 - baseClear * falloff
+                                local bg = g * 0.97 * falloff
+                                local bm = 1 - (1 - m) * 0.98 * falloff
                                 if bg > bestGain then
                                     bestGain, bestMuffle, bestKind = bg, bm, kind
                                 end
@@ -321,6 +442,22 @@ function Env.barriers(s, now)
                 zone = "car_vs_car"
             end
 
+            local floorA = Env.classifyFloor(sSq)
+            local floorB = Env.classifyFloor(lSq)
+            local biasA = FLOOR_BIAS[floorA] or FLOOR_BIAS.default
+            local biasB = FLOOR_BIAS[floorB] or FLOOR_BIAS.default
+            local avgGainAdj = (biasA[1] + biasB[1]) * 0.5
+            local avgMuffleAdj = (biasA[2] + biasB[2]) * 0.5
+            if zone ~= "same_room" then
+                gain = math.max(0.05, math.min(1, gain * (1 + avgGainAdj)))
+                muffle = math.max(0, math.min(1, muffle + avgMuffleAdj))
+            elseif avgGainAdj ~= 0 or avgMuffleAdj ~= 0 then
+                gain = math.max(0.88, math.min(1, gain + math.min(0, avgGainAdj)))
+                muffle = math.max(0, math.min(1, muffle + avgMuffleAdj))
+            end
+
+            s.wallChecked = detail.walls
+            s.floorMat = floorB
             s.through = gain
             s.barrierMuffle = muffle
             s.acousticZone = zone

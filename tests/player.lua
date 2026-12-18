@@ -1219,6 +1219,74 @@ wDoor.open = true
 local sOpenDoor = RMAcoustics.seal(wCar, prof69)
 assert(sClosed > 0.75 and sOneWin < 0.40 and sOpenDoor == 0)
 
+-- Material classification: wood vs metal vs masonry walls, window curtains (open/closed), and floor surfaces.
+local function mockPropObj(props, spriteName)
+    return {
+        getSprite = function()
+            return {
+                getName = function() return spriteName end,
+                getProperties = function()
+                    return { get = function(_, k) return props and props[k] or nil end }
+                end,
+            }
+        end,
+    }
+end
+assert(env.classifyMaterial(mockPropObj({ Material = "Wood" })) == "wood")
+assert(env.classifyMaterial(mockPropObj({ Material = "Metal" })) == "metal")
+assert(env.classifyMaterial(mockPropObj({ Material = "Brick" })) == "masonry")
+assert(env.classifyMaterial(mockPropObj({ FootstepMaterial = "Carpet" })) == "carpet")
+assert(env.classifyMaterial(mockPropObj({ FootstepMaterial = "Wood" }, "floors_interior_tilesandwood_01")) == "wood")
+assert(env.classifyMaterial(mockPropObj({}, "walls_garage_01_0")) == "metal")
+local matCell = function(wallObj, winObj, floorObj)
+    local sqA = {
+        getX = function() return 0 end, getY = function() return 0 end,
+        getRoom = function() return nil end,
+        getFloor = function() return floorObj end,
+        isWallTo = function() return wallObj ~= nil end,
+        getDoorTo = function() return nil end,
+        getWindowTo = function() return winObj end,
+        getWall = function() return nil end,
+    }
+    local sqB = {
+        getX = function() return 1 end, getY = function() return 0 end,
+        getRoom = function() return nil end,
+        getFloor = function() return floorObj end,
+        isWallTo = function() return wallObj ~= nil end,
+        getDoorTo = function() return nil end,
+        getWindowTo = function() return winObj end,
+        getWall = function(_, north) return (not north) and wallObj or nil end,
+    }
+    return { getGridSquare = function(_, x) return x == 0 and sqA or sqB end }
+end
+local tWood = env.traceDetailed(matCell(mockPropObj({ Material = "Wood" }), nil, nil), 0, 0, 0, 1, 0)
+local tMetal = env.traceDetailed(matCell(mockPropObj({ Material = "Metal" }), nil, nil), 0, 0, 0, 1, 0)
+local tBrick = env.traceDetailed(matCell(mockPropObj({ Material = "Brick" }), nil, nil), 0, 0, 0, 1, 0)
+assert(tWood.gain > tMetal.gain and tMetal.gain > tBrick.gain)
+assert(tWood.muffle < tMetal.muffle and tMetal.muffle < tBrick.muffle)
+local wBare = env.traceDetailed(matCell(nil, { isOpen=function() return true end }, nil), 0, 0, 0, 1, 0)
+local wCurtainOpen = env.traceDetailed(matCell(nil, { isOpen=function() return true end, HasCurtains=function() return { IsOpen=function() return true end } end }, nil), 0, 0, 0, 1, 0)
+local wCurtainClosed = env.traceDetailed(matCell(nil, { isOpen=function() return true end, HasCurtains=function() return { IsOpen=function() return false end } end }, nil), 0, 0, 0, 1, 0)
+local wClosedBare = env.traceDetailed(matCell(nil, { isOpen=function() return false end, isSmashed=function() return false end, isDestroyed=function() return false end }, nil), 0, 0, 0, 1, 0)
+local wClosedCurtain = env.traceDetailed(matCell(nil, { isOpen=function() return false end, isSmashed=function() return false end, isDestroyed=function() return false end, HasCurtains=function() return { IsOpen=function() return false end } end }, nil), 0, 0, 0, 1, 0)
+assert(wBare.gain == wCurtainOpen.gain and wCurtainClosed.gain < wBare.gain and wCurtainClosed.muffle > wBare.muffle)
+assert(wClosedCurtain.gain < wClosedBare.gain and wClosedCurtain.muffle > wClosedBare.muffle)
+-- Floor reflection/absorption in same_room (metal vs wood vs carpet)
+local flRoom = { getBuilding=function() return fakeBld end, getRoomDef=function() return { getArea=function() return 12 end } end }
+local function testFloor(matName)
+    local fl = mockPropObj({ FootstepMaterial = matName })
+    function getCell()
+        return { getGridSquare=function() return { getRoom=function() return flRoom end, getFloor=function() return fl end, isWallTo=function() return false end, getDoorTo=function() return nil end, getWindowTo=function() return nil end } end }
+    end
+    return env.barriers({ device = { world = source(), player = player } }, 950000)
+end
+local fgMetal, fmMetal = testFloor("Metal")
+local fgWood, fmWood = testFloor("Wood")
+local fgCarpet, fmCarpet = testFloor("Carpet")
+assert(fgMetal >= fgWood and fgWood > fgCarpet)
+assert(fmMetal < fmWood and fmWood < fmCarpet)
+getCell = prevCellRoom
+
 -- Zombie damage: opt-in only, damages outer car part & world radio until shut off/broken.
 local fakeZombie = { x=10.5, y=0.5, isZombie=function() return true end, isDead=function() return false end, getX=function(s) return s.x end, getY=function(s) return s.y end }
 local zList = { size=function() return 1 end, get=function() return fakeZombie end }
