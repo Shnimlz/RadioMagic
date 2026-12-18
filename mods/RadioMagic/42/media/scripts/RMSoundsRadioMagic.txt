@@ -1,0 +1,58 @@
+module Base
+{
+    sound RM_D01_Clean
+    {
+        category = RadioMagic,
+        is3D = true,
+        clip
+        {
+            file = media/sound/RM_D01_Clean.ogg,
+            distanceMin = 8,
+            distanceMax = 45,
+        }
+    }
+    sound RM_D02_Clean
+    {
+        category = RadioMagic,
+        is3D = true,
+        clip
+        {
+            file = media/sound/RM_D02_Clean.ogg,
+            distanceMin = 8,
+            distanceMax = 45,
+        }
+    }
+    sound RM_D03_Clean
+    {
+        category = RadioMagic,
+        is3D = true,
+        clip
+        {
+            file = media/sound/RM_D03_Clean.ogg,
+            distanceMin = 8,
+            distanceMax = 45,
+        }
+    }
+    sound RM_D04_Clean
+    {
+        category = RadioMagic,
+        is3D = true,
+        clip
+        {
+            file = media/sound/RM_D04_Clean.ogg,
+            distanceMin = 8,
+            distanceMax = 45,
+        }
+    }
+    sound RM_D05_Clean
+    {
+        category = RadioMagic,
+        is3D = true,
+        clip
+        {
+            file = media/sound/RM_D05_Clean.ogg,
+            distanceMin = 8,
+            distanceMax = 45,
+        }
+    }
+}

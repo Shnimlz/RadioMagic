@@ -1,0 +1,51 @@
+module Base
+{
+    item RMDeck
+    {
+        DisplayCategory = Electronics,
+        ItemType = base:normal,
+        Weight = 0.8,
+        Icon = CDplayer,
+        WorldStaticModel = CDplayer,
+    }
+    item RMTape_D01
+    {
+        DisplayCategory = Entertainment,
+        ItemType = base:normal,
+        Weight = 0.1,
+        Icon = Disc,
+        WorldStaticModel = Disk,
+    }
+    item RMTape_D02
+    {
+        DisplayCategory = Entertainment,
+        ItemType = base:normal,
+        Weight = 0.1,
+        Icon = Disc,
+        WorldStaticModel = Disk,
+    }
+    item RMTape_D03
+    {
+        DisplayCategory = Entertainment,
+        ItemType = base:normal,
+        Weight = 0.1,
+        Icon = Disc,
+        WorldStaticModel = Disk,
+    }
+    item RMTape_D04
+    {
+        DisplayCategory = Entertainment,
+        ItemType = base:normal,
+        Weight = 0.1,
+        Icon = Disc,
+        WorldStaticModel = Disk,
+    }
+    item RMTape_D05
+    {
+        DisplayCategory = Entertainment,
+        ItemType = base:normal,
+        Weight = 0.1,
+        Icon = Disc,
+        WorldStaticModel = Disk,
+    }
+}

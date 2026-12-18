@@ -1,0 +1,10 @@
+{
+    "UI_RadioMagic_Title": "Radio Magic [Analog Acoustics]",
+    "UI_RadioMagic_Preset": "Preset de sonido",
+    "UI_RadioMagic_Help": "Se aplica al iniciar la siguiente pista. En multijugador decide el servidor.",
+    "UI_RadioMagic_Radio": "Radio Mode",
+    "UI_RadioMagic_Tape": "Warm Tape",
+    "UI_RadioMagic_Clean": "Original",
+    "UI_RadioMagic_Auto": "Por vehículo",
+    "UI_RadioMagic_Stereo": "Stereo"
+}

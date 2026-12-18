@@ -1,0 +1,11 @@
+VERSION = 1,
+
+option RadioMagic.Preset
+{
+    type = enum,
+    numValues = 5,
+    default = 4,
+    page = RadioMagic,
+    translation = RadioMagic_Preset,
+    valueTranslation = RadioMagic_Preset,
+}

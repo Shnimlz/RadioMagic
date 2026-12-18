@@ -1,0 +1,815 @@
+local base = "mods/RadioMagic/42/media/lua/"
+local hooks = {}
+local clock, online = 0, false
+function getTimestampMs() return clock end
+function isClient() return online end
+function getText(k) if k=="UI_RadioMagic_Language" then return arg[2] or "EN" end return k end
+Events = setmetatable({}, {__index=function(_, event)
+    return {Add=function(callback) hooks[event]=callback end}
+end})
+dofile(base.."shared/RMTracks.lua")
+dofile(base.."shared/RMBaseDurations.lua")
+local game=arg[1] or (os.getenv("HOME").."/.local/share/Steam/steamapps/common/ProjectZomboid/projectzomboid")
+dofile(game.."/media/lua/client/PZAPI/ModOptions.lua")
+package.loaded["PZAPI/ModOptions"]=true
+dofile(base.."shared/RMAcoustics.lua")
+package.loaded.RMAcoustics=true
+dofile(base.."client/RMEnvironment.lua")
+package.loaded.RMEnvironment=true
+local noises, messages = {},{}
+function addSound(_,x,y,z,r,v) table.insert(noises,{x=x,y=y,z=z,r=r,v=v}) end
+function sendClientCommand(_,mod,cmd,msg) table.insert(messages,{cmd=cmd,msg=msg}) end
+local square={}
+function square:getWindowTo() return self.window end
+function square:getDoorTo() return self.door end
+function square:isDoorBlockedTo() return self.closed end
+function square:isWallTo() return self.wall end
+local cell={getGridSquare=function() return square end}
+function getCell() return cell end
+local env = RMEnvironment
+local noiseOpt=PZAPI.ModOptions:getOptions("RadioMagic"):getOption("ZombieAttraction")
+assert(noiseOpt:getValue()==true)
+square.wall=true
+assert(math.abs(env.trace(cell,0,0,0,2,0)-0.48^2)<0.0001)
+square.wall=false
+square.door=true
+square.closed=true
+assert(env.trace(cell,1,1,0,1,0)==0.62)
+square.closed=false
+assert(env.trace(cell,1,1,0,1,0)==1)
+square.door=nil
+square.window={isOpen=function() return true end}
+assert(env.trace(cell,0,0,0,1,1)==1)
+square.window={isOpen=function() return false end,isSmashed=function() return false end,isDestroyed=function() return false end}
+assert(env.trace(cell,0,0,0,1,0)==0.78)
+square.window=nil
+dofile(base.."client/RMPlayer.lua")
+package.loaded["Items/ProceduralDistributions"]=true
+ProceduralDistributions={list={ElectronicStoreMusic={items={}}}}
+dofile(base.."server/RMLoot.lua")
+hooks.OnPreDistributionMerge()
+assert(#ProceduralDistributions.list.ElectronicStoreMusic.items==2+2*#RadioMagicTracks)
+local RM=RMPlayer
+local bag = {}
+function bag:getOutermostContainer() return self end
+function bag:contains(i) return self[i] == true end
+function bag:Remove(i) self[i]=nil i.container=nil end
+function bag:AddItem(kind)
+    local i={data={},container=self,kind=kind}
+    function i:getContainer() return self.container end
+    function i:getFullType() return self.kind end
+    function i:getModData() return self.data end
+    function i:getCondition() return 7 end
+    function i:isFavorite() return true end
+    function i:setCondition(v) assert(v==7) end
+    function i:setFavorite(v) assert(v) end
+    self[i]=true
+    return i
+end
+function bag:getFirstTypeRecurse(kind)
+    for i in pairs(self) do if type(i)=='table' and i.kind==kind then return i end end
+end
+local function emitter()
+    local e={n=0}
+    function e:playSound(name)
+        self.n=self.n+1
+        self[self.n]={name=name}
+        return self.n
+    end
+    function e:isPlaying(h) return self[h]~=nil end
+    function e:stopSound(h) self[h]=nil end
+    function e:setVolume(h,v) self[h].volume=v end
+    function e:setPos(x,y,z) self.x,self.y,self.z=x,y,z end
+    function e:set3D(h,v) self[h].spatial=v end
+    return e
+end
+local function source()
+    local s={audio=emitter(),x=0}
+    function s:getX() return self.x end
+    function s:getY() return 0 end
+    function s:getZ() return 0 end
+    function s:getEmitter() return self.audio end
+    function s:getSquare() return true end
+    function s:getVehicle() return self.car end
+    return s
+end
+local player,car=source(),source()
+local frameMs = 0
+local saved, hour, day = {}, 9, 0
+function player:getModData() return saved end
+function getGameTime() return {getRealworldSecondsSinceLastUpdate=function() return frameMs/1000 end,getTimeOfDay=function() return hour end, getWorldAgeHours=function() return day*24+hour end} end
+function getWorld() return {getFreeEmitter=function() return player.audio end} end
+function player:getInventory() return bag end
+function player:isDead() return false end
+function player:isEquipped() return false end
+local elevated=source()
+function elevated:getZ() return 2 end
+assert(math.abs(env.barriers({device={player=player,world=elevated}},0)-0.42^2)<0.00001)
+local headphones={getHeadphoneType=function() return 0 end}
+env.pulse({device={radio=headphones,player=player}},0,1,0)
+assert(#noises==0)
+local kind=RM.typeOf(RadioMagicTracks[1])
+local disc=bag:AddItem(kind)
+local deck=bag:AddItem('Base.RMDeck')
+local d=RM.device(player,deck)
+assert(RM.insert(d,disc) and not bag:contains(disc))
+assert(not RM.insert(d,disc))
+assert(RM.play(d))
+assert(#noises==1 and noises[1].r==13)
+clock=clock+4000
+noiseOpt:setValue(false)
+hooks.OnPlayerUpdate(player)
+assert(#noises==1)
+noiseOpt:setValue(true)
+assert(player.audio[1].volume==0.7 and player.audio[1].name:match('_Clean$'))
+d.data.rmVolume=0
+hooks.OnPlayerUpdate(player)
+assert(player.audio[1].volume==0 and #noises==1)
+bag:Remove(deck)
+hooks.OnPlayerUpdate(player)
+assert(not RM.session(d) and not RM.eject(d))
+deck.container=bag
+assert(RM.eject(d) and not RM.eject(d))
+dofile("mods/RadioMagicAnalog/42/media/lua/client/RMAnalog.lua")
+local option=PZAPI.ModOptions:getOptions("RadioMagicAnalog"):getOption("Preset")
+assert(option:getValue()==4 and #option.values==5)
+local function glass()
+    local w={delta=0}
+    function w:isOpen() return self.delta==1 end
+    function w:isOpenable() return true end
+    function w:getOpenDelta() return self.delta end
+    function w:isDestroyed() return self.broken end
+    function w:getWindow() return self end
+    function w:getDoor() return nil end
+    function w:getId() return "WindowFrontLeft" end
+    function w:getItemType() return nil end
+    return w
+end
+local door=glass()
+function door:getWindow() return nil end
+function door:getDoor() return self end
+function door:getId() return "DoorFrontLeft" end
+car.parts={glass(),glass(),glass(),glass(),door}
+function car:getPartCount() return #self.parts end
+function car:getPartByIndex(i) return self.parts[i+1] end
+assert(RM.seal(car)==1)
+car.parts[1].broken=true
+assert(RM.seal(car)==0.5)
+car.parts[1].broken=false
+car.parts[1].delta=0.25
+assert(RM.seal(car)==0.75)
+car.parts[1].delta=0
+door.delta=1
+assert(RM.seal(car)==0)
+door.delta=0
+local part=source()
+part.car=car
+part.item=bag:AddItem('Base.Radio')
+part.radio={on=false,volume=0.8}
+function part.radio:getChannel() return self.channel or 89400 end
+function car:getPartById() return part end
+function part.radio:getIsTurnedOn() return self.on end
+function part.radio:getDeviceVolume() return self.volume end
+function part.radio:getHeadphoneType() return -1 end
+function car:getId() return 77 end
+function car:getDriver() return player.car==car and player or nil end
+function part.radio:hasMedia() return self.busy or false end
+function part.radio:getEmitter() return self.fm end
+function part.radio:cleanSoundsAndEmitter() self.fm=nil end
+part.radio.fm={setVolumeAll=function(self,v) self.volume=v end}
+function part:getInventoryItem() return self.item end
+function part:getDeviceData() return self.radio end
+player.car=car
+function car:getScript() return {getFullName=function() return car.model or "Base.CarNormal" end} end
+local v=RM.device(player,part.item,part)
+assert(RM.insert(v,bag:getFirstTypeRecurse(kind)))
+assert(not RM.play(v))
+part.radio.on=true
+assert(RM.play(v))
+local e=car.audio
+assert(#noises==2 and noises[2].r==14)
+local low=RM.levels(14,0.2,false)
+assert(low==0 and RM.levels(14,0.8,false)>0)
+assert(e[1].name:match('_Radio$') and e[2].name:match('_RadioFar$'))
+assert(e[1].volume==0 and e[2].volume==0 and e[3].volume==0.8)
+assert(e[3].name:match("_RadioCabin$") and not e[3].spatial)
+for i=1,4 do car.parts[i].delta=1 end
+for i=1,4 do
+    clock=clock+100
+    hooks.OnPlayerUpdate(player)
+    assert(math.abs(e[3].volume-0.8*(1-i/4))<1e-6)
+    assert(math.abs(e[3].volume+e[1].volume-0.8)<1e-6 and e.n==3)
+end
+for i=1,4 do car.parts[i].delta=0 end
+clock=clock+400
+hooks.OnPlayerUpdate(player)
+assert(e[3].volume==0.8)
+player.car=nil
+hooks.OnPlayerUpdate(player)
+assert(e[3].volume==0 and e[2].volume>e[1].volume and math.abs(e[1].volume+e[2].volume-0.36)<1e-6)
+local other=source()
+function other:getPartById() return nil end
+other.parts={glass(),glass()}
+other.getPartCount=car.getPartCount
+other.getPartByIndex=car.getPartByIndex
+player.car=other
+clock=clock+4000
+hooks.OnPlayerUpdate(player)
+assert(math.abs(e[1].volume+e[2].volume-0.162)<1e-6)
+assert(#noises==3 and noises[3].r==14)
+other.parts[1].delta=1
+other.parts[2].delta=1
+clock=clock+400
+hooks.OnPlayerUpdate(player)
+assert(math.abs(e[1].volume+e[2].volume-0.36)<1e-6)
+assert(e.n==3)
+player.car=car
+door.delta=1
+clock=clock+400
+hooks.OnPlayerUpdate(player)
+assert(e[1].volume==0.8 and e[3].volume==0)
+assert(part.radio.fm.volume==0)
+for step=1,100 do
+    car.x=step*6
+    hooks.OnPlayerUpdate(player)
+    assert(not e[1].spatial and not e[2].spatial and e[2].volume==0 and e.n==3)
+end
+car.x=0
+player.car=nil
+assert(not RM.eject(v))
+local previous=1
+for x=0,50 do
+    player.x=x
+    hooks.OnPlayerUpdate(player)
+    local a,b=e[1].volume,e[2].volume
+    assert(e[1].spatial and e[2].spatial)
+    assert(a>=0 and b>=0 and a+b<=previous+1e-8)
+    previous=a+b
+    if x>3 and x<22 then assert(a>0 and b>0) end
+    if x>=23 then assert(a==0) end
+    if x>=45 then assert(b==0) end
+end
+player.car=car
+part.radio.volume=0.5
+hooks.OnPlayerUpdate(player)
+assert(e[1].volume==0.5 and e[2].volume==0 and e.n==3)
+part.radio.on=false
+hooks.OnPlayerUpdate(player)
+assert(not e[1] and not e[2] and not e[3])
+assert(not part.radio.fm)
+assert(RM.eject(v) and not RM.eject(v))
+assert(#noises==3)
+print("OK two cabins, listener-independent pulse, silence, range, walls, doors")
+print("OK loot, CD slot, power, volume, 3D mix, return, eject")
+
+-- Run actual controls against lightweight PZ widgets.
+for _,name in ipairs({"RMPlayer","RadioCom/ISRadioWindow","RadioCom/RadioWindowModules/RWMPanel","ISUI/ISComboBox","ISUI/ISButton"}) do
+    package.loaded[name]=true
+end
+local Widget={}
+function Widget:derive() return setmetatable({},{__index=self}) end
+function Widget:new(x,y,w,h,label,target,click)
+    return setmetatable({width=w,height=h,label=label,target=target,click=click},{__index=self})
+end
+function Widget:initialise() end
+function Widget:instantiate() self:createChildren() end
+function Widget:createChildren() end
+function Widget:update() end
+function Widget:render() end
+function Widget:drawRect() end
+function Widget:drawTextCentre() end
+function Widget:readFromObject() end
+function Widget:setResizable() end
+function Widget:bringToTop() end
+function Widget:addChild(w) w.parent=self w:instantiate() end
+function Widget:setHeight(h) self.height=h end
+function Widget:getHeight() return self.height end
+function Widget:setTitle(t) self.label=t end
+function Widget:titleBarHeight() return 20 end
+function Widget:setEnable(v) self.enabled=v end
+Widget.setEnabled=Widget.setEnable
+function Widget:clear() self.options={} end
+function Widget:isEmpty() return #self.options==0 end
+function Widget:addOptionWithData(text,data) table.insert(self.options,{text=text,data=data}) self.selected=1 end
+function Widget:addOption(t) self:addOptionWithData(t,nil) end
+function Widget:getOptionData(i) return self.options[i].data end
+function Widget:isVisible() return self.visible end
+function Widget:setVisible(v) self.visible=v end
+local opened
+function Widget:addToUIManager() opened=self end
+function Widget:addModule(p) self.module=p self:addChild(p) end
+function Widget:press() assert(self.enabled~=false) self.click(self.target,self) end
+
+function getItemNameFromFullType(k) return k end
+function getTextManager() return {getFontHeight=function() return 16 end} end
+function getSpecificPlayer() return player end
+function player:getPlayerNum() return 0 end
+function car:getPartById() return part end
+ISInventoryPane={getActualItems=function(items) return items end}
+UIFont={Small=1}
+ISRadioWindow=Widget:derive()
+ISCollapsableWindow=Widget:derive()
+RWMPanel=Widget:derive()
+ISComboBox=Widget:derive()
+ISButton=Widget:derive()
+package.loaded["RadioCom/RadioWindowModules/RWMGeneral"]=true
+RWMGeneral={readFromObject=function() return true end,setInfoLines=function(self) self.infoLines={{prefix="IGUI_RadioChannel:   ",line="IGUI_RadioUknownChannel"}} end}
+dofile(base.."client/RMWindow.lua")
+local context={}
+function context:addOption(label,obj,fn,arg)
+    self[label]=function() fn(obj,arg) end
+end
+hooks.OnFillInventoryObjectContextMenu(0,context,{deck})
+context["UI_RadioMagic_Open"]()
+local controls=opened.controls
+controls.slot:press()
+controls.more:press()
+controls.play:press()
+controls:render()
+assert(RM.session(d) and d.data.rmVolume==1)
+controls.slot:press()
+assert(not RM.session(d))
+local window=ISRadioWindow:new(0,0,350,400)
+window:instantiate()
+local panel=window.module
+assert(not panel:readFromObject(player,part,part.radio,"InventoryItem"))
+assert(panel:readFromObject(player,part,part.radio,"VehiclePart"))
+panel.slot:press()
+assert(not panel.play.enabled)
+part.radio.on=true
+panel:update()
+panel.play:press()
+assert(panel.play.label=="UI_RadioMagic_Return")
+panel.play:press()
+assert(not RM.session(v) and panel.play.label=="UI_RadioMagic_PlayCD")
+panel.play:press()
+assert(not panel.preset)
+option:setValue(2)
+assert(RM.mode(v).suffix=="Radio")
+panel.play:press()
+panel.play:press()
+assert(RM.mode(v).suffix=="Tape" and RM.session(v))
+panel:render()
+panel.slot:press()
+assert(not RM.session(v) and bag:getFirstTypeRecurse(kind))
+print("OK portable window and vehicle radio controls")
+option:setValue(4)
+car.model="Base.ModernCar"
+assert(RM.mode(v).suffix=="Stereo")
+car.model="Base.85clubMan"
+assert(RM.mode(v).suffix=="Radio")
+DAMN={vehicleIsManaged=function(_,key) return key==car.model end}
+assert(RM.mode(v).suffix=="Tape")
+car.model="Base.92example"
+assert(RM.mode(v).suffix=="Stereo")
+RadioMagicOverrides[car.model]="Clean"
+assert(RM.mode(v).suffix=="Clean")
+DAMN=nil
+car.model="Base.ModernCarCustom"
+assert(RM.mode(v).suffix=="Radio")
+car.model="Base.ModernCar"
+local function tick(ms)
+    frameMs=ms
+    clock=clock+ms
+    hooks.OnPlayerUpdate(player)
+end
+local general=setmetatable({deviceType="VehiclePart",deviceData=part.radio},{__index=RWMGeneral})
+assert((RadioMagicFM.channel-88000)%200==0)
+part.radio.channel=99600
+tick(150)
+general:setInfoLines()
+assert(not RM.session(v) and general.infoLines[1].line=="IGUI_RadioUknownChannel")
+part.radio.channel=99400
+local originalTracks=RadioMagicTracks
+RadioMagicTracks={}
+local silentStarts=e.n
+tick(200)
+general:setInfoLines()
+assert(general.infoLines[1].line=="UI_RadioMagic_NoMusic")
+assert(not RM.session(v) and e.n==silentStarts)
+v.data.rmCD=originalTracks[1]
+panel:scan()
+assert(not panel.play.enabled and not panel.slot.enabled)
+assert(not RM.eject(v) and not RM.play(v) and v.data.rmCD==originalTracks[1])
+RadioMagicTracks=originalTracks
+assert(RM.hasTrack(v.data.rmCD))
+v.data.rmCD=nil
+panel:scan()
+print("OK empty catalog, missing CD preserved, pack restored")
+general:setInfoLines()
+assert(general.infoLines[1].line=="Radio Magic")
+tick(150)
+local function expectSound(name)
+    if name:match("^FM_") then name=name.."_Stereo" end
+    local s=RM.session(v)
+    assert(s and s.station and e[s.near].name==name,name)
+    assert(s.far and s.cabin and e[s.far].name==name.."Far" and e[s.cabin].name==name.."Cabin")
+    assert(not v.data.rmCD and not RM.playingCD(v))
+    e:stopSound(s.near)
+    tick(110)
+    tick(500)
+    assert(not RM.session(v))
+    tick(400)
+end
+local voice = arg[2]=="ES" and "" or "EN"
+expectSound("FM_Morning1"..voice)
+door.delta=0
+local outgoing=RM.session(v)
+assert(e[outgoing.near].name=="RM_"..RadioMagicTracks[1].."_Stereo")
+tick(RadioMagicDurations[RadioMagicTracks[1]]-4100)
+assert(RM.session(v)==outgoing)
+tick(100)
+local incoming=RM.session(v)
+assert(incoming.outgoing==outgoing and incoming.fadeMs==4000)
+assert(incoming.lastNear==0 and incoming.lastCabin==0)
+tick(2000)
+local function gain(s) return s.lastNear+s.lastFar+(s.lastCabin or 0) end
+assert(math.abs(gain(incoming)-gain(outgoing))<0.001)
+assert(math.abs(gain(incoming)^2+gain(outgoing)^2-part.radio.volume^2)<0.001)
+tick(2000)
+assert(not incoming.outgoing and not e[outgoing.near] and not e[outgoing.far] and not e[outgoing.cabin])
+tick(16000)
+assert(RM.session(v)==incoming and not incoming.outgoing)
+print("OK FM equal-power crossfade, layer cleanup, speech priority")
+door.delta=1
+expectSound("RM_"..RadioMagicTracks[2].."_Stereo")
+expectSound("FM_Break1"..voice)
+assert(RM.insert(v,bag:getFirstTypeRecurse(kind)) and RM.play(v))
+tick(200)
+assert(RM.playingCD(v))
+assert(RM.eject(v))
+tick(200)
+assert(RM.session(v).station)
+assert(not RM.session(v).station.clip)
+local function advanceTo(h, expected)
+    hour=h
+    local s=RM.session(v)
+    tick(120)
+    assert(RM.session(v)==s)
+    e:stopSound(s.near)
+    tick(110)
+    tick(900)
+    expectSound("FM_"..expected..voice)
+end
+advanceTo(12,"Noon1")
+advanceTo(15,"Afternoon1")
+advanceTo(20,"Night1")
+day, hour=1, 0
+part.radio.channel=99600
+tick(200)
+part.radio.channel=99400
+tick(200)
+assert(not RM.session(v).station.clip)
+advanceTo(6,"Morning2")
+-- Leaving, re-entering and continuing through a track boundary while outside.
+local previousX = player.x
+player.x=car.x+4
+local playing=RM.session(v)
+assert(playing.cabin and playing.far)
+door.delta=0
+tick(500)
+tick(500)
+assert(playing.lastCabin>0 and playing.lastNear==0)
+door.delta=1
+tick(500)
+tick(500)
+assert(playing.lastCabin==0 and playing.lastNear>0)
+local starts=e.n
+player.car=nil
+tick(200)
+assert(RM.session(v)==playing and playing.spatial and playing.lastNear>0)
+player.car=car
+tick(200)
+assert(RM.session(v)==playing and not playing.spatial and e.n==starts)
+player.car=nil
+e:stopSound(playing.near)
+tick(150)
+tick(900)
+assert(RM.session(v).spatial and RM.session(v).station)
+part.radio.channel=89400
+tick(200)
+assert(not RM.session(v))
+
+local desk=source()
+desk.x=player.x
+desk.data={}
+function desk:getModData() return self.data end
+function desk:getObjectIndex() return 0 end
+local tuner=setmetatable({channel=99400,on=true},{__index=part.radio})
+function tuner:getIsTelevision() return false end
+function desk:getDeviceData() return tuner end
+local panelFM=setmetatable({deviceType="IsoObject",deviceData=tuner},{__index=RWMGeneral})
+assert(panelFM:readFromObject(player,desk,tuner,"IsoObject"))
+panelFM:setInfoLines()
+assert(panelFM.infoLines[1].line=="Radio Magic")
+tick(200)
+local placed={item=desk}
+assert(RM.session(placed).spatial and RM.session(placed).far and not RM.session(placed).cabin)
+local first=RM.session(placed)
+player.audio:stopSound(first.near)
+tick(150)
+tick(900)
+assert(RM.session(placed).station and not RM.session(placed).station.clip)
+tuner.on=false
+tick(200)
+assert(not RM.session(placed))
+local portable=bag:AddItem("Base.Radio")
+tuner.on=true
+panelFM:readFromObject(player,portable,tuner,"InventoryItem")
+tick(200)
+assert(RM.session({item=portable}).station)
+bag:Remove(portable)
+tick(200)
+assert(not RM.session({item=portable}))
+player.x=previousX
+player.car=car
+print("OK FM exit, same handle on return, next track outside, desk and portable")
+part.radio.channel=89400
+tick(200)
+assert(not RM.session(v))
+car.model=nil
+option:setValue(2)
+print("OK vehicle profiles, DAMN, overrides, FM intro, gap, order, ID, CD priority, retune")
+
+-- Multiplayer configuration overrides the local selection, without issuing
+-- world sound packets or deleting items from a remote inventory.
+online=true
+SandboxVars={RadioMagic={Preset=3}}
+local mp=RM.device(player,part.item,part)
+local held=bag:getFirstTypeRecurse(kind)
+assert(RM.insert(mp,held) and bag:contains(held))
+assert(not RM.insert(RM.device(player,deck),held))
+function e:playSoundImpl(name,loop,parent)
+    assert(not loop and not parent)
+    return self:playSound(name)
+end
+assert(RM.play(mp) and RM.mode(mp).suffix=="Clean" and not RM.session(mp).cabin)
+assert(messages[#messages].cmd=="start")
+assert(RM.eject(mp) and bag:contains(held))
+assert(messages[#messages].cmd=="stop")
+SandboxVars.RadioMagic.Preset=99
+assert(RM.mode(mp).suffix=="Radio")
+assert(RM.insert(mp,held) and RM.play(mp))
+bag:Remove(held)
+hooks.OnPlayerUpdate(player)
+assert(not RM.session(mp) and not mp.data.rmCD)
+bag:AddItem(kind)
+SandboxVars.RadioMagic.ZombieAttraction=false
+assert(not env.noiseEnabled())
+SandboxVars.RadioMagic.ZombieAttraction=true
+assert(env.noiseEnabled())
+function getVehicleById(id) if id==77 then return car end end
+part.radio.channel=99400
+local listenersBefore=#messages
+tick(200)
+local live=RM.session(mp)
+assert(live and live.station and live.broadcast and live.cabin and live.far)
+assert(#messages==listenersBefore+1 and messages[#messages].msg.fm)
+tick(200)
+assert(RM.session(mp)==live)
+part.radio.channel=89400
+tick(200)
+assert(not RM.session(mp) and messages[#messages].cmd=="stop")
+local fmRemote={vehicle=77,owner=5,token=104,track=RadioMagicTracks[1],fm=true,clip="FM_Noon1"}
+player.car=other
+hooks.OnServerCommand("RadioMagic","start",fmRemote)
+local received=RM.session(mp)
+assert(received and received.remote and received.station and received.spatial)
+assert(e[received.near].name=="FM_Noon1"..voice.."_Radio")
+hooks.OnServerCommand("RadioMagic","stop",fmRemote)
+local listenerX=player.x
+player.x=car.x+2
+local a={vehicle=77,owner=5,token=601,track=RadioMagicTracks[1],fm=true}
+local b={vehicle=77,owner=5,token=602,track=RadioMagicTracks[2],fm=true,previous=601,fadeMs=4000}
+hooks.OnServerCommand("RadioMagic","start",a)
+local oldFM=RM.session(mp)
+hooks.OnServerCommand("RadioMagic","start",b)
+hooks.OnServerCommand("RadioMagic","stop",a)
+local newFM=RM.session(mp)
+assert(newFM.outgoing==oldFM)
+tick(2000)
+assert(newFM.lastNear>0 and oldFM.lastNear>0)
+hooks.OnServerCommand("RadioMagic","stop",b)
+assert(not RM.session(mp) and not e[oldFM.near] and not e[newFM.near])
+part.radio.channel=99400
+hooks.OnServerCommand("RadioMagic","start",a)
+local originalSession=RM.session(mp)
+local startsBefore=e.n
+hooks.OnServerCommand("RadioMagic","takeover",a)
+assert(RM.session(mp)==originalSession and not originalSession.remote and originalSession.broadcast)
+tick(120)
+assert(e.n==startsBefore)
+hooks.OnServerCommand("RadioMagic","idle",a)
+assert(not RM.session(mp))
+part.radio.channel=89400
+tick(120)
+player.x=listenerX
+assert(not RM.session(mp))
+player.car=car
+local remote={owner=5,token=100,vehicle=77,track=RadioMagicTracks[1]}
+local count=#noises
+player.car=other
+hooks.OnServerCommand("RadioMagic","start",remote)
+assert(RM.session(v).remote and not RM.session(v).broadcast)
+assert(not RM.access(v))
+panel:update()
+assert(not panel.play.enabled and not panel.slot.enabled)
+local n=e.n
+hooks.OnServerCommand("RadioMagic","start",remote)
+assert(e.n==n and #noises==count)
+hooks.OnServerCommand("RadioMagic","stop",remote)
+assert(not RM.session(v))
+player.car=car
+online=false
+assert(RM.mode(v).suffix=="Tape")
+print("OK cabin, transitions, PZAPI combo, server precedence, MP disc ownership")
+
+-- Optional: exercise the real Build 42.23 drag-and-drop implementation.
+if arg[1] then
+    local path=arg[1].."/media/lua/client/RadioCom/"
+    package.loaded["RadioCom/RadioWindowModules/RWMPanel"]=true
+    package.loaded["RadioCom/RadioWindowModules/RWMMedia"]=true
+    package.loaded["ISUI/ISPanel"]=true
+    ISPanel=Widget:derive()
+    ISPanelJoypad=ISPanel
+    function RWMPanel:readFromObject(p,obj,data,kind)
+        self.player,self.device,self.deviceData,self.deviceType=p,obj,data,kind
+        return true
+    end
+    function ISPanel:getIsVisible() return true end
+    function instanceof(i,k) return i.kind and k=="InventoryItem" end
+    function player:getJoypadBind() return -1 end
+    JoypadState={players={}}
+    dofile(path.."RadioWindowModules/RWMMedia.lua")
+    dofile(path.."ISUIRadio/ISItemDropBox.lua")
+    dofile(base.."client/RMReader.lua")
+    local reader=bag:AddItem("Base.Radio")
+    local radio=part.radio
+    radio.mediaType=0
+    function radio:getMediaType() return self.mediaType end
+    local slot=setmetatable({mouseEnabled=true, onVerifyItem=RWMMedia.verifyItem,
+        onItemDropped=RWMMedia.addMedia, onItemRemove=RWMMedia.removeMedia,
+        setBackDropTex=function() end,setToolTip=function() end},{__index=ISItemDropBox})
+    local media=setmetatable({itemDropBox=slot,cdTex=true,lcdBlue={},lcdGreen={},
+        lcd={toggleOn=function() end,setText=function() end,setDoScroll=function() end},
+        toggleOnOffButton=Widget:new(),textPlay="Play",textStop="Stop"},{__index=RWMMedia})
+    slot.functionTarget=media
+    function getText(k) if k=="UI_RadioMagic_Language" then return arg[2] or "EN" end return k end
+    assert(media:readFromObject(player,reader,radio,"InventoryItem"))
+    local cd=bag:getFirstTypeRecurse(kind)
+    ISMouseDrag={dragging={cd}}
+    radio.busy=true
+    slot:onMouseUp()
+    assert(bag:contains(cd))
+    radio.busy=false
+    slot:onMouseUp()
+    media:update()
+    assert(slot.boxOccupied and not bag:contains(cd))
+    media:togglePlayMedia()
+    media:update()
+    assert(media.toggleOnOffButton.label=="Stop")
+    slot:onRightMouseUp()
+    assert(not reader.data.rmCD and bag:getFirstTypeRecurse(kind))
+    radio.mediaType=1
+    assert(media:readFromObject(player,reader,radio,"InventoryItem"))
+    assert(not media:verifyItem(bag:getFirstTypeRecurse(kind)))
+    local vanilla={getFullType=function() return "Base.VHS_Retail" end,
+        isRecordedMedia=function() return true end,getMediaType=function() return 1 end}
+    assert(media:verifyItem(vanilla))
+    print("OK vanilla drop box, occupied slot, Play, right-click eject and VHS")
+end
+
+-- Server relay: one powered car, one listener in range and one too far.
+function isServer() return true end
+local delivered={}
+local function observer(id,x)
+    return {x=x, getOnlineID=function() return id end, getX=function(self) return self.x end,
+        getY=function() return 0 end, getZ=function() return 0 end,
+        getVehicle=function() return nil end, isDead=function() return false end}
+end
+local nearby=observer(11,12)
+local distant=observer(12,100)
+local players={player,nearby,distant}
+function player:getOnlineID() return 10 end
+function players:size() return #self end
+function players:get(i) return self[i+1] end
+function getOnlinePlayers() return players end
+function getPlayerByOnlineID(id) return players[id-9] end
+function sendServerCommand(to,mod,cmd,args)
+    assert(mod=="RadioMagic")
+    table.insert(delivered,{to=to,cmd=cmd,msg=args})
+end
+dofile(base.."server/RMConvoy.lua")
+local function command(cmd,args,who)
+    hooks.OnClientCommand("RadioMagic",cmd,who or player,args)
+end
+car.x=7
+part.radio.on=true
+part.radio.volume=1
+part.radio.mediaType=0
+player.car=car
+local packet={vehicle=77,track=RadioMagicTracks[1],token=200}
+local before=#noises
+command("start",{vehicle=77,track="unknown",token=199})
+assert(delivered[1].cmd=="reject" and #noises==before)
+command("start",packet)
+assert(#delivered==2 and delivered[2].to==nearby and delivered[2].cmd=="start")
+assert(#noises==before+1 and noises[#noises].x==7 and noises[#noises].r==60)
+command("start",packet)
+command("stop",packet,nearby)
+hooks.OnTick()
+assert(#delivered==2 and #noises==before+1)
+clock=clock+4100
+car.x=15
+door.delta=0
+command("alive",packet)
+hooks.OnTick()
+assert(delivered[3].cmd=="alive" and noises[#noises].x==15 and noises[#noises].r==18)
+assert(#noises==before+2)
+clock=clock+4100
+SandboxVars.RadioMagic.ZombieAttraction=false
+command("alive",packet)
+hooks.OnTick()
+assert(#noises==before+2)
+clock=clock+13000
+hooks.OnTick()
+assert(delivered[#delivered].cmd=="stop")
+packet.token=201
+command("start",packet)
+assert(delivered[#delivered].cmd=="start" and #noises==before+2)
+players[1]=nil
+clock=clock+1200
+hooks.OnTick()
+assert(delivered[#delivered].cmd=="stop" and #noises==before+2)
+print("OK convoy validation, distance, duplicate start, moving car, sandbox toggle, timeout and disconnect")
+players[1]=player
+local fm={vehicle=77,track=RadioMagicTracks[1],token=250,fm=true,clip="FM_Morning1"}
+command("start",fm)
+assert(delivered[#delivered].cmd=="reject")
+part.radio.channel=99400
+fm.clip="invalid"
+command("start",fm)
+assert(delivered[#delivered].cmd=="reject")
+fm.clip="FM_Morning1"
+command("start",fm)
+assert(delivered[#delivered].cmd=="start" and delivered[#delivered].msg.fm)
+part.radio.channel=89400
+clock=clock+1100
+hooks.OnTick()
+assert(delivered[#delivered].cmd=="stop")
+print("OK FM convoy, tuning and clip allowlist")
+part.radio.channel=99400
+local firstSong={vehicle=77,track=RadioMagicTracks[1],token=301,fm=true}
+command("start",firstSong)
+local nextSong={vehicle=77,track=RadioMagicTracks[2],token=302,fm=true,previous=300,fadeMs=4000}
+command("start",nextSong)
+assert(delivered[#delivered].cmd=="reject")
+nextSong.previous=301
+command("start",nextSong)
+assert(delivered[#delivered-1].cmd=="start" and delivered[#delivered-1].msg.previous==301)
+assert(delivered[#delivered].cmd=="stop" and delivered[#delivered].msg.token==301)
+print("OK FM convoy crossfade and stale token rejection")
+
+-- Two cars, distance based on actual radio volume, and a brief departure.
+command("stop",nextSong)
+local parked=source()
+parked.x=100
+local secondRadio=setmetatable({volume=0.2,channel=99400,on=true},{__index=part.radio})
+local secondPart={getInventoryItem=function() return parked end,getDeviceData=function() return secondRadio end}
+function parked:getId() return 78 end
+function parked:getPartById() return secondPart end
+function distant:getVehicle() return parked end
+function getVehicleById(id)
+    if id==77 then return car end
+    if id==78 then return parked end
+end
+nearby.x=115
+local second={vehicle=78,track=RadioMagicTracks[1],token=350,fm=true}
+local baseCount=#delivered
+command("start",second,distant)
+assert(#delivered==baseCount)
+nearby.x=car.x+3
+command("start",firstSong)
+assert(delivered[#delivered].to==nearby)
+player.car=nil
+player.x=100
+local function checkAfter(ms)
+    clock=clock+ms
+    hooks.OnTick()
+end
+checkAfter(1100)
+checkAfter(2100)
+assert(#delivered==baseCount+1)
+checkAfter(1100)
+assert(delivered[#delivered-1].cmd=="idle" and delivered[#delivered-1].to==player)
+assert(delivered[#delivered].cmd=="takeover" and delivered[#delivered].to==nearby)
+command("stop",firstSong,nearby)
+command("start",firstSong,nearby)
+nearby.x=100
+checkAfter(1100)
+checkAfter(3100)
+assert(delivered[#delivered].cmd=="idle" and delivered[#delivered].to==nearby)
+command("alive",second,distant)
+assert(delivered[#delivered].cmd=="idle")
+command("stop",second,distant)
+print("OK two cars, audible radius, grace, handover and idle release")

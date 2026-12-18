@@ -1,0 +1,45 @@
+# Builds, local Steam staging, and release downloads
+/target/
+/RadioMagic-*.zip
+/RadioMagic-*.tar.gz
+/Workshop/
+/dist/
+/steam_appid.txt
+
+# Keep only the shipped example. Other albums may contain private music.
+/albums/*
+!/albums/example/
+/albums/example/*
+!/albums/example/album.json
+!/albums/example/cover.png
+!/albums/example/music/
+/albums/example/music/*
+!/albums/example/music/001 - Night Drive.flac
+
+# Source masters for the five CC0 demos only
+/music/*
+!/music/D01 - DURU-AI - Roomscene Lo-Fi.mp3
+!/music/D02 - DURU-AI - Galaxy Collision.mp3
+!/music/D03 - DURU-AI - Droopy Socks Blues.mp3
+!/music/D04 - DURU-AI - Rhythm Game.mp3
+!/music/D05 - DURU-AI - Sleepy Bossa.mp3
+
+# Allow only the two official modules. Keep FM voice assets, skip DSP renders.
+/mods/*
+!/mods/RadioMagic/
+!/mods/RadioMagicAnalog/
+/mods/*/42/media/sound/*
+!/mods/*/42/media/sound/FM_*.ogg
+
+# Local configuration and diagnostics
+.env
+.env.*
+*.pem
+*.key
+*.log
+*.bak
+*.swp
+.DS_Store
+.idea/
+.vscode/
+node_modules/

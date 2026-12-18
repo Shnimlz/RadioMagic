@@ -1,0 +1,498 @@
+module Base
+{
+    sound RM_D01_Radio
+    {
+        category = RadioMagic,
+        is3D = true,
+        clip
+        {
+            file = media/sound/RM_D01_Radio.ogg,
+            distanceMin = 8,
+            distanceMax = 45,
+        }
+    }
+    sound RM_D01_RadioFar
+    {
+        category = RadioMagic,
+        is3D = true,
+        clip
+        {
+            file = media/sound/RM_D01_RadioFar.ogg,
+            distanceMin = 8,
+            distanceMax = 45,
+        }
+    }
+    sound RM_D01_RadioCabin
+    {
+        category = RadioMagic,
+        is3D = true,
+        clip
+        {
+            file = media/sound/RM_D01_RadioCabin.ogg,
+            distanceMin = 8,
+            distanceMax = 45,
+        }
+    }
+    sound RM_D01_Tape
+    {
+        category = RadioMagic,
+        is3D = true,
+        clip
+        {
+            file = media/sound/RM_D01_Tape.ogg,
+            distanceMin = 8,
+            distanceMax = 45,
+        }
+    }
+    sound RM_D01_TapeFar
+    {
+        category = RadioMagic,
+        is3D = true,
+        clip
+        {
+            file = media/sound/RM_D01_TapeFar.ogg,
+            distanceMin = 8,
+            distanceMax = 45,
+        }
+    }
+    sound RM_D01_TapeCabin
+    {
+        category = RadioMagic,
+        is3D = true,
+        clip
+        {
+            file = media/sound/RM_D01_TapeCabin.ogg,
+            distanceMin = 8,
+            distanceMax = 45,
+        }
+    }
+    sound RM_D01_Stereo
+    {
+        category = RadioMagic,
+        is3D = true,
+        clip
+        {
+            file = media/sound/RM_D01_Stereo.ogg,
+            distanceMin = 8,
+            distanceMax = 45,
+        }
+    }
+    sound RM_D01_StereoFar
+    {
+        category = RadioMagic,
+        is3D = true,
+        clip
+        {
+            file = media/sound/RM_D01_StereoFar.ogg,
+            distanceMin = 8,
+            distanceMax = 45,
+        }
+    }
+    sound RM_D01_StereoCabin
+    {
+        category = RadioMagic,
+        is3D = true,
+        clip
+        {
+            file = media/sound/RM_D01_StereoCabin.ogg,
+            distanceMin = 8,
+            distanceMax = 45,
+        }
+    }
+    sound RM_D02_Radio
+    {
+        category = RadioMagic,
+        is3D = true,
+        clip
+        {
+            file = media/sound/RM_D02_Radio.ogg,
+            distanceMin = 8,
+            distanceMax = 45,
+        }
+    }
+    sound RM_D02_RadioFar
+    {
+        category = RadioMagic,
+        is3D = true,
+        clip
+        {
+            file = media/sound/RM_D02_RadioFar.ogg,
+            distanceMin = 8,
+            distanceMax = 45,
+        }
+    }
+    sound RM_D02_RadioCabin
+    {
+        category = RadioMagic,
+        is3D = true,
+        clip
+        {
+            file = media/sound/RM_D02_RadioCabin.ogg,
+            distanceMin = 8,
+            distanceMax = 45,
+        }
+    }
+    sound RM_D02_Tape
+    {
+        category = RadioMagic,
+        is3D = true,
+        clip
+        {
+            file = media/sound/RM_D02_Tape.ogg,
+            distanceMin = 8,
+            distanceMax = 45,
+        }
+    }
+    sound RM_D02_TapeFar
+    {
+        category = RadioMagic,
+        is3D = true,
+        clip
+        {
+            file = media/sound/RM_D02_TapeFar.ogg,
+            distanceMin = 8,
+            distanceMax = 45,
+        }
+    }
+    sound RM_D02_TapeCabin
+    {
+        category = RadioMagic,
+        is3D = true,
+        clip
+        {
+            file = media/sound/RM_D02_TapeCabin.ogg,
+            distanceMin = 8,
+            distanceMax = 45,
+        }
+    }
+    sound RM_D02_Stereo
+    {
+        category = RadioMagic,
+        is3D = true,
+        clip
+        {
+            file = media/sound/RM_D02_Stereo.ogg,
+            distanceMin = 8,
+            distanceMax = 45,
+        }
+    }
+    sound RM_D02_StereoFar
+    {
+        category = RadioMagic,
+        is3D = true,
+        clip
+        {
+            file = media/sound/RM_D02_StereoFar.ogg,
+            distanceMin = 8,
+            distanceMax = 45,
+        }
+    }
+    sound RM_D02_StereoCabin
+    {
+        category = RadioMagic,
+        is3D = true,
+        clip
+        {
+            file = media/sound/RM_D02_StereoCabin.ogg,
+            distanceMin = 8,
+            distanceMax = 45,
+        }
+    }
+    sound RM_D03_Radio
+    {
+        category = RadioMagic,
+        is3D = true,
+        clip
+        {
+            file = media/sound/RM_D03_Radio.ogg,
+            distanceMin = 8,
+            distanceMax = 45,
+        }
+    }
+    sound RM_D03_RadioFar
+    {
+        category = RadioMagic,
+        is3D = true,
+        clip
+        {
+            file = media/sound/RM_D03_RadioFar.ogg,
+            distanceMin = 8,
+            distanceMax = 45,
+        }
+    }
+    sound RM_D03_RadioCabin
+    {
+        category = RadioMagic,
+        is3D = true,
+        clip
+        {
+            file = media/sound/RM_D03_RadioCabin.ogg,
+            distanceMin = 8,
+            distanceMax = 45,
+        }
+    }
+    sound RM_D03_Tape
+    {
+        category = RadioMagic,
+        is3D = true,
+        clip
+        {
+            file = media/sound/RM_D03_Tape.ogg,
+            distanceMin = 8,
+            distanceMax = 45,
+        }
+    }
+    sound RM_D03_TapeFar
+    {
+        category = RadioMagic,
+        is3D = true,
+        clip
+        {
+            file = media/sound/RM_D03_TapeFar.ogg,
+            distanceMin = 8,
+            distanceMax = 45,
+        }
+    }
+    sound RM_D03_TapeCabin
+    {
+        category = RadioMagic,
+        is3D = true,
+        clip
+        {
+            file = media/sound/RM_D03_TapeCabin.ogg,
+            distanceMin = 8,
+            distanceMax = 45,
+        }
+    }
+    sound RM_D03_Stereo
+    {
+        category = RadioMagic,
+        is3D = true,
+        clip
+        {
+            file = media/sound/RM_D03_Stereo.ogg,
+            distanceMin = 8,
+            distanceMax = 45,
+        }
+    }
+    sound RM_D03_StereoFar
+    {
+        category = RadioMagic,
+        is3D = true,
+        clip
+        {
+            file = media/sound/RM_D03_StereoFar.ogg,
+            distanceMin = 8,
+            distanceMax = 45,
+        }
+    }
+    sound RM_D03_StereoCabin
+    {
+        category = RadioMagic,
+        is3D = true,
+        clip
+        {
+            file = media/sound/RM_D03_StereoCabin.ogg,
+            distanceMin = 8,
+            distanceMax = 45,
+        }
+    }
+    sound RM_D04_Radio
+    {
+        category = RadioMagic,
+        is3D = true,
+        clip
+        {
+            file = media/sound/RM_D04_Radio.ogg,
+            distanceMin = 8,
+            distanceMax = 45,
+        }
+    }
+    sound RM_D04_RadioFar
+    {
+        category = RadioMagic,
+        is3D = true,
+        clip
+        {
+            file = media/sound/RM_D04_RadioFar.ogg,
+            distanceMin = 8,
+            distanceMax = 45,
+        }
+    }
+    sound RM_D04_RadioCabin
+    {
+        category = RadioMagic,
+        is3D = true,
+        clip
+        {
+            file = media/sound/RM_D04_RadioCabin.ogg,
+            distanceMin = 8,
+            distanceMax = 45,
+        }
+    }
+    sound RM_D04_Tape
+    {
+        category = RadioMagic,
+        is3D = true,
+        clip
+        {
+            file = media/sound/RM_D04_Tape.ogg,
+            distanceMin = 8,
+            distanceMax = 45,
+        }
+    }
+    sound RM_D04_TapeFar
+    {
+        category = RadioMagic,
+        is3D = true,
+        clip
+        {
+            file = media/sound/RM_D04_TapeFar.ogg,
+            distanceMin = 8,
+            distanceMax = 45,
+        }
+    }
+    sound RM_D04_TapeCabin
+    {
+        category = RadioMagic,
+        is3D = true,
+        clip
+        {
+            file = media/sound/RM_D04_TapeCabin.ogg,
+            distanceMin = 8,
+            distanceMax = 45,
+        }
+    }
+    sound RM_D04_Stereo
+    {
+        category = RadioMagic,
+        is3D = true,
+        clip
+        {
+            file = media/sound/RM_D04_Stereo.ogg,
+            distanceMin = 8,
+            distanceMax = 45,
+        }
+    }
+    sound RM_D04_StereoFar
+    {
+        category = RadioMagic,
+        is3D = true,
+        clip
+        {
+            file = media/sound/RM_D04_StereoFar.ogg,
+            distanceMin = 8,
+            distanceMax = 45,
+        }
+    }
+    sound RM_D04_StereoCabin
+    {
+        category = RadioMagic,
+        is3D = true,
+        clip
+        {
+            file = media/sound/RM_D04_StereoCabin.ogg,
+            distanceMin = 8,
+            distanceMax = 45,
+        }
+    }
+    sound RM_D05_Radio
+    {
+        category = RadioMagic,
+        is3D = true,
+        clip
+        {
+            file = media/sound/RM_D05_Radio.ogg,
+            distanceMin = 8,
+            distanceMax = 45,
+        }
+    }
+    sound RM_D05_RadioFar
+    {
+        category = RadioMagic,
+        is3D = true,
+        clip
+        {
+            file = media/sound/RM_D05_RadioFar.ogg,
+            distanceMin = 8,
+            distanceMax = 45,
+        }
+    }
+    sound RM_D05_RadioCabin
+    {
+        category = RadioMagic,
+        is3D = true,
+        clip
+        {
+            file = media/sound/RM_D05_RadioCabin.ogg,
+            distanceMin = 8,
+            distanceMax = 45,
+        }
+    }
+    sound RM_D05_Tape
+    {
+        category = RadioMagic,
+        is3D = true,
+        clip
+        {
+            file = media/sound/RM_D05_Tape.ogg,
+            distanceMin = 8,
+            distanceMax = 45,
+        }
+    }
+    sound RM_D05_TapeFar
+    {
+        category = RadioMagic,
+        is3D = true,
+        clip
+        {
+            file = media/sound/RM_D05_TapeFar.ogg,
+            distanceMin = 8,
+            distanceMax = 45,
+        }
+    }
+    sound RM_D05_TapeCabin
+    {
+        category = RadioMagic,
+        is3D = true,
+        clip
+        {
+            file = media/sound/RM_D05_TapeCabin.ogg,
+            distanceMin = 8,
+            distanceMax = 45,
+        }
+    }
+    sound RM_D05_Stereo
+    {
+        category = RadioMagic,
+        is3D = true,
+        clip
+        {
+            file = media/sound/RM_D05_Stereo.ogg,
+            distanceMin = 8,
+            distanceMax = 45,
+        }
+    }
+    sound RM_D05_StereoFar
+    {
+        category = RadioMagic,
+        is3D = true,
+        clip
+        {
+            file = media/sound/RM_D05_StereoFar.ogg,
+            distanceMin = 8,
+            distanceMax = 45,
+        }
+    }
+    sound RM_D05_StereoCabin
+    {
+        category = RadioMagic,
+        is3D = true,
+        clip
+        {
+            file = media/sound/RM_D05_StereoCabin.ogg,
+            distanceMin = 8,
+            distanceMax = 45,
+        }
+    }
+}

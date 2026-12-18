@@ -1,0 +1,223 @@
+module Base
+{
+    sound FM_Afternoon1
+    {
+        category = RadioMagic,
+        is3D = true,
+        clip
+        {
+            file = media/sound/FM_Afternoon1.ogg,
+            distanceMin = 8,
+            distanceMax = 45,
+        }
+    }
+    sound FM_Afternoon1EN
+    {
+        category = RadioMagic,
+        is3D = true,
+        clip
+        {
+            file = media/sound/FM_Afternoon1EN.ogg,
+            distanceMin = 8,
+            distanceMax = 45,
+        }
+    }
+    sound FM_Afternoon2
+    {
+        category = RadioMagic,
+        is3D = true,
+        clip
+        {
+            file = media/sound/FM_Afternoon2.ogg,
+            distanceMin = 8,
+            distanceMax = 45,
+        }
+    }
+    sound FM_Afternoon2EN
+    {
+        category = RadioMagic,
+        is3D = true,
+        clip
+        {
+            file = media/sound/FM_Afternoon2EN.ogg,
+            distanceMin = 8,
+            distanceMax = 45,
+        }
+    }
+    sound FM_Break1
+    {
+        category = RadioMagic,
+        is3D = true,
+        clip
+        {
+            file = media/sound/FM_Break1.ogg,
+            distanceMin = 8,
+            distanceMax = 45,
+        }
+    }
+    sound FM_Break1EN
+    {
+        category = RadioMagic,
+        is3D = true,
+        clip
+        {
+            file = media/sound/FM_Break1EN.ogg,
+            distanceMin = 8,
+            distanceMax = 45,
+        }
+    }
+    sound FM_Break2
+    {
+        category = RadioMagic,
+        is3D = true,
+        clip
+        {
+            file = media/sound/FM_Break2.ogg,
+            distanceMin = 8,
+            distanceMax = 45,
+        }
+    }
+    sound FM_Break2EN
+    {
+        category = RadioMagic,
+        is3D = true,
+        clip
+        {
+            file = media/sound/FM_Break2EN.ogg,
+            distanceMin = 8,
+            distanceMax = 45,
+        }
+    }
+    sound FM_Morning1
+    {
+        category = RadioMagic,
+        is3D = true,
+        clip
+        {
+            file = media/sound/FM_Morning1.ogg,
+            distanceMin = 8,
+            distanceMax = 45,
+        }
+    }
+    sound FM_Morning1EN
+    {
+        category = RadioMagic,
+        is3D = true,
+        clip
+        {
+            file = media/sound/FM_Morning1EN.ogg,
+            distanceMin = 8,
+            distanceMax = 45,
+        }
+    }
+    sound FM_Morning2
+    {
+        category = RadioMagic,
+        is3D = true,
+        clip
+        {
+            file = media/sound/FM_Morning2.ogg,
+            distanceMin = 8,
+            distanceMax = 45,
+        }
+    }
+    sound FM_Morning2EN
+    {
+        category = RadioMagic,
+        is3D = true,
+        clip
+        {
+            file = media/sound/FM_Morning2EN.ogg,
+            distanceMin = 8,
+            distanceMax = 45,
+        }
+    }
+    sound FM_Night1
+    {
+        category = RadioMagic,
+        is3D = true,
+        clip
+        {
+            file = media/sound/FM_Night1.ogg,
+            distanceMin = 8,
+            distanceMax = 45,
+        }
+    }
+    sound FM_Night1EN
+    {
+        category = RadioMagic,
+        is3D = true,
+        clip
+        {
+            file = media/sound/FM_Night1EN.ogg,
+            distanceMin = 8,
+            distanceMax = 45,
+        }
+    }
+    sound FM_Night2
+    {
+        category = RadioMagic,
+        is3D = true,
+        clip
+        {
+            file = media/sound/FM_Night2.ogg,
+            distanceMin = 8,
+            distanceMax = 45,
+        }
+    }
+    sound FM_Night2EN
+    {
+        category = RadioMagic,
+        is3D = true,
+        clip
+        {
+            file = media/sound/FM_Night2EN.ogg,
+            distanceMin = 8,
+            distanceMax = 45,
+        }
+    }
+    sound FM_Noon1
+    {
+        category = RadioMagic,
+        is3D = true,
+        clip
+        {
+            file = media/sound/FM_Noon1.ogg,
+            distanceMin = 8,
+            distanceMax = 45,
+        }
+    }
+    sound FM_Noon1EN
+    {
+        category = RadioMagic,
+        is3D = true,
+        clip
+        {
+            file = media/sound/FM_Noon1EN.ogg,
+            distanceMin = 8,
+            distanceMax = 45,
+        }
+    }
+    sound FM_Noon2
+    {
+        category = RadioMagic,
+        is3D = true,
+        clip
+        {
+            file = media/sound/FM_Noon2.ogg,
+            distanceMin = 8,
+            distanceMax = 45,
+        }
+    }
+    sound FM_Noon2EN
+    {
+        category = RadioMagic,
+        is3D = true,
+        clip
+        {
+            file = media/sound/FM_Noon2EN.ogg,
+            distanceMin = 8,
+            distanceMax = 45,
+        }
+    }
+}

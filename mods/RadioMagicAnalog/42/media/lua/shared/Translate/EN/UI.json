@@ -1,0 +1,10 @@
+{
+    "UI_RadioMagic_Title": "Radio Magic [Analog Acoustics]",
+    "UI_RadioMagic_Preset": "Sound preset",
+    "UI_RadioMagic_Help": "Applies when the next track starts. In multiplayer the server chooses the preset.",
+    "UI_RadioMagic_Radio": "Radio Mode",
+    "UI_RadioMagic_Tape": "Warm Tape",
+    "UI_RadioMagic_Clean": "Original",
+    "UI_RadioMagic_Auto": "By vehicle",
+    "UI_RadioMagic_Stereo": "Stereo"
+}

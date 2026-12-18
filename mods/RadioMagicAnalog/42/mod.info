@@ -1,0 +1,5 @@
+name=Radio Magic [Analog Acoustics]
+id=RadioMagicAnalog
+require=RadioMagic
+versionMin=42.23
+description=Requires Radio Magic. Adds vehicle profiles, cabin and distance effects for music and speech. Select a preset in Mod Options or server Sandbox. / Requiere Radio Magic. Añade perfiles de vehículo y efectos de cabina y distancia para música y voz. Elige el preset en Opciones de mods o Sandbox del servidor.

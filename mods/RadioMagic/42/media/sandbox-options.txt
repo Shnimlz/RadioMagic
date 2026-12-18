@@ -1,0 +1,9 @@
+VERSION = 1,
+
+option RadioMagic.ZombieAttraction
+{
+    type = boolean,
+    default = true,
+    page = RadioMagic,
+    translation = RadioMagic_ZombieAttraction,
+}

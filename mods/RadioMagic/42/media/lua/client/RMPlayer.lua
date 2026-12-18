@@ -1,0 +1,608 @@
+require "RMAcoustics"
+require "RMEnvironment"
+local Env = RMEnvironment
+-- Playback belongs to the device, not to the character who pressed Play.
+RMPlayer = {}
+local RM = RMPlayer
+local sessions = {}
+local original = {label="Original", suffix="Clean"}
+local trays = {}
+
+-- In MP the disc remains in the authoritative inventory. A local tray is
+-- valid only while its owner carries the selected disc.
+function RM.data(player, item)
+    if not isClient() then
+        local data = item:getModData()
+        if data.rmCD and RadioMagicRetired and RadioMagicRetired[data.rmCD] then
+            data.rmCD, data.rmFavorite, data.rmCondition = nil, nil, nil
+        end
+        return data
+    end
+    local data = trays[item]
+    if not data then
+        data = {}
+        trays[item] = data
+    end
+    if data.disc and not RM.carried(player, data.disc) then
+        data.disc, data.rmCD = nil, nil
+    end
+    return data
+end
+
+function RM.typeOf(id)
+    -- Keep existing save and loot identifiers despite the change to CDs.
+    return "Base.RMTape_" .. id
+end
+
+function RM.hasTrack(id)
+    for _, key in ipairs(RadioMagicTracks) do
+        if key == id then return true end
+    end
+    return false
+end
+
+function RM.track(item)
+    if not item then return nil end
+    local id = string.match(item:getFullType(), "^Base%.RMTape_(%w+)$")
+    if id and RM.hasTrack(id) then return id end
+end
+
+function RM.carried(player, item)
+    local bag = item:getContainer()
+    return bag and bag:getOutermostContainer() == player:getInventory()
+end
+
+function RM.device(player, item, part)
+    local data = RM.data(player, item)
+    data.rmVolume = data.rmVolume or 7
+    local d = {player=player, item=item, data=data, part=part}
+    if part then
+        d.car = part:getVehicle()
+        d.radio = part:getDeviceData()
+    end
+    return d
+end
+
+-- Native CD readers can be held, installed or placed on the ground.
+local function receiverDevice(player, device, radio, kind)
+    if kind == "VehiclePart" then
+        local unit = device:getInventoryItem()
+        return unit and RM.device(player, unit, device)
+    end
+    local item = device
+    if kind == "IsoObject" then
+        local id = device:getModData().RadioItemID
+        if id then
+            local objects = device:getSquare():getWorldObjects()
+            for i=0,objects:size()-1 do
+                local candidate = objects:get(i):getItem()
+                if candidate and candidate:getID() == id then item = candidate break end
+            end
+            if item == device then return nil end
+        end
+    elseif kind ~= "InventoryItem" then
+        return nil
+    end
+    local d = RM.device(player, item)
+    d.radio = radio
+    if kind == "IsoObject" then d.world = device end
+    return d
+end
+
+function RM.reader(player, device, radio, kind)
+    if not radio or radio:getMediaType() ~= 0 then return nil end
+    return receiverDevice(player, device, radio, kind)
+end
+
+local function distance(d)
+    local source = d.car or d.world
+    if not source or (d.car and d.player:getVehicle() == d.car) then return 0 end
+    local x = source:getX() - d.player:getX()
+    local y = source:getY() - d.player:getY()
+    local z = (source:getZ() - d.player:getZ()) * 3
+    return math.sqrt(x*x + y*y + z*z)
+end
+
+function RM.access(d)
+    if sessions[d.item] and sessions[d.item].remote then return false end
+    if d.player:isDead() then return false end
+    if d.car then
+        return d.player:getVehicle() == d.car and d.part:getInventoryItem() == d.item
+    end
+    if d.world then return d.world:getSquare() and distance(d) <= 2.5 end
+    return RM.carried(d.player, d.item)
+end
+
+-- DeviceData owns a separate FM emitter. Never mute the vehicle engine,
+-- the character emitter or the global game volume.
+local function muteTuner(s)
+    local radio = s.device.radio
+    local fm = radio and radio:getEmitter()
+    if fm and fm ~= s.emitter then fm:setVolumeAll(0) end
+end
+
+local function stopLayers(s)
+    s.emitter:stopSound(s.near)
+    if s.far then s.emitter:stopSound(s.far) end
+    if s.cabin then s.emitter:stopSound(s.cabin) end
+end
+
+function RM.stop(d)
+    local s = sessions[d.item]
+    if not s then return end
+    sessions[d.item] = nil
+    if s.broadcast then sendClientCommand(d.player, "RadioMagic", "stop", s.broadcast) end
+    stopLayers(s)
+    if s.outgoing then stopLayers(s.outgoing) end
+    local radio = s.device.radio
+    -- Rebuild the FM loop with its own DeviceVolume and current tuning.
+    if radio and radio:getEmitter() and radio:getEmitter() ~= s.emitter then
+        radio:cleanSoundsAndEmitter()
+    end
+end
+
+function RM.insert(d, disc)
+    if not RM.access(d) or d.data.rmCD or not RM.track(disc) then return false end
+    if d.radio and d.radio:hasMedia() then return false end
+    if not RM.carried(d.player, disc) or d.player:isEquipped(disc) then return false end
+    local id = RM.track(disc)
+    if isClient() then
+        for _, data in pairs(trays) do
+            if data.disc == disc then return false end
+        end
+        d.data.disc, d.data.rmCD = disc, id
+        return true
+    end
+    local bag = disc:getContainer()
+    bag:Remove(disc)
+    if bag:contains(disc) then return false end
+    d.data.rmCD = id
+    d.data.rmFavorite = disc:isFavorite()
+    d.data.rmCondition = disc:getCondition()
+    return true
+end
+
+function RM.eject(d)
+    if not RM.access(d) or not RM.hasTrack(d.data.rmCD) then return false end
+    if isClient() then
+        RM.stop(d)
+        d.data.disc, d.data.rmCD = nil, nil
+        return true
+    end
+    local item = d.player:getInventory():AddItem(RM.typeOf(d.data.rmCD))
+    if not item then return false end
+    RM.stop(d)
+    item:setFavorite(d.data.rmFavorite == true)
+    if d.data.rmCondition then item:setCondition(d.data.rmCondition) end
+    d.data.rmCD, d.data.rmFavorite, d.data.rmCondition = nil, nil, nil
+    return true
+end
+
+-- Normalize distance by the volume-dependent reach, then crossfade
+-- toward the filtered layer without increasing total gain.
+function RM.levels(distance, volume, filtered)
+    local range = RMAcoustics.reach(volume)
+    if range == 0 then return 0, 0 end
+    local t = math.min(1, math.max(0, (distance-3)/(range*0.75-3)))
+    local mix = filtered and t*t*(3-2*t) or 0
+    local gain = volume * math.max(0, 1-distance/range)
+    return gain*(1-mix), gain*mix
+end
+
+RM.seal = RMAcoustics.seal
+
+local function mixLayers(s, gainFactor, outgoing)
+    local d = s.device
+    local meters = distance(d)
+    if not d.car and not d.world then
+        s.emitter:setPos(d.player:getX(), d.player:getY(), d.player:getZ())
+    end
+    local volume = d.radio and d.radio:getDeviceVolume() or d.data.rmVolume / 10
+    local outside = d.world ~= nil or (d.car ~= nil and d.player:getVehicle() ~= d.car)
+    if outside ~= s.spatial then
+        -- Change the existing channels together; never restart on entry/exit.
+        s.emitter:set3D(s.near, outside)
+        if s.far then s.emitter:set3D(s.far, outside) end
+        s.spatial = outside
+        s.lastNear, s.lastFar = nil, nil
+    end
+    muteTuner(s)
+    local now = getTimestampMs()
+    local listenerCar = d.player:getVehicle()
+    local seal = Env.cabin(d.car, now)
+    s.seal = s.cabin and seal or nil
+    local near, far = RM.levels(meters, volume, s.far ~= nil)
+    near, far = near * gainFactor, far * gainFactor
+    local interior = 0
+    if outside and near+far > 0 then
+        -- Moving into the listener car attenuates only incoming sound;
+        -- the source and listener cabins are independent boundaries.
+        local receiver = Env.cabin(listenerCar, now)
+        local path = Env.barriers(s, now)
+        local gain = (1-0.55*seal)*(1-0.55*receiver)*path
+        local direct = (1-0.72*seal)*(1-0.72*receiver)*path
+        local muffled = s.far and near*(1-direct) or 0
+        near, far = (near-muffled)*gain, (far+muffled)*gain
+    elseif not outside and s.cabin then
+        interior = near*seal
+        near = near-interior
+    end
+    if s.cabin and interior ~= s.lastCabin then
+        s.emitter:setVolume(s.cabin, interior)
+        s.lastCabin = interior
+    end
+    local emission = seal
+    if not d.car and not d.world then emission = Env.cabin(listenerCar, now) end
+    if not outgoing then Env.pulse(s, now, volume, emission) end
+    if near ~= s.lastNear then s.emitter:setVolume(s.near, near) end
+    if s.far and far ~= s.lastFar then s.emitter:setVolume(s.far, far) end
+    s.lastNear, s.lastFar, s.distance = near, far, meters
+end
+
+local function updateMix(s)
+    local old = s.outgoing
+    if old then
+        local progress = math.min(1, s.elapsed / s.fadeMs)
+        if progress < 1 and old.emitter:isPlaying(old.near) then
+            local angle = progress * math.pi / 2
+            mixLayers(old, math.cos(angle), true)
+            mixLayers(s, math.sin(angle), false)
+            return
+        end
+        stopLayers(old)
+        s.outgoing = nil
+    end
+    mixLayers(s, 1, false)
+end
+
+function RM.session(d)
+    return sessions[d.item]
+end
+
+function RM.playingCD(d)
+    local s = sessions[d.item]
+    return s and not s.station
+end
+
+function RM.mode(d)
+    local s = sessions[d.item]
+    if s then return s.mode end
+    return RadioMagicPreset and RadioMagicPreset(d.car) or original
+end
+
+local function play(d, remote, station, outgoing, fadeMs)
+    local track = station and RadioMagicTracks[station.index] or d.data.rmCD
+    if not track or not RM.hasTrack(track) or (not remote and not station and not RM.access(d)) then return false end
+    if not outgoing and sessions[d.item] and (remote or sessions[d.item].remote) then return false end
+    if d.radio and (not d.radio:getIsTurnedOn() or d.radio:hasMedia()) then return false end
+    if not outgoing then RM.stop(d) end
+    local source = d.world or d.player
+    local emitter = d.car and d.car:getEmitter() or getWorld():getFreeEmitter(source:getX(), source:getY(), source:getZ())
+    local mode = RM.mode(d)
+    local clip = station and station.clip
+    if clip and getText("UI_RadioMagic_Language") ~= "ES" then clip = clip .. "EN" end
+    if clip and mode.suffix ~= "Clean" then clip = clip .. "_" .. mode.suffix end
+    local sound = clip or ("RM_" .. track .. "_" .. mode.suffix)
+    -- Keep one FM channel alive across changes between 2D and 3D.
+    local single = station and RadioMagicFM.singleLayer == true
+    if single and d.car and mode.cabin and RM.seal(d.car) >= 0.5 then
+        sound = sound .. "Cabin"
+    end
+    -- playSound would also broadcast each layer as an independent world
+    -- sound in multiplayer. Keep all mix channels local to the listener.
+    local function start(name)
+        if isClient() then return emitter:playSoundImpl(name, false, nil) end
+        return emitter:playSound(name)
+    end
+    local started = station and getTimestampMs()
+    local near = start(sound)
+    if not near or near == 0 then
+        print("Radio Magic: missing sound " .. sound)
+        return false
+    end
+    local s = {device=d, emitter=emitter, near=near, mode=mode, remote=remote, station=station}
+    if (d.car or d.world) and mode.distanceEQ and not single then
+        local far = start(sound .. "Far")
+        if far and far ~= 0 then s.far = far end
+    end
+    if d.car and mode.cabin and not single then
+        local cabin = start(sound .. "Cabin")
+        if cabin and cabin ~= 0 then
+            s.cabin = cabin
+            emitter:set3D(cabin, false)
+        end
+    end
+    if started and getTimestampMs()-started >= 50 then
+        print("Radio Magic FM: " .. sound .. " playSound " .. tostring(getTimestampMs()-started) .. " ms")
+    end
+    s.track = track
+    s.elapsed = 0
+    if outgoing and outgoing.outgoing then
+        stopLayers(outgoing.outgoing)
+        outgoing.outgoing = nil
+    end
+    s.outgoing, s.fadeMs = outgoing, fadeMs
+    if outgoing then s.lastNoise = outgoing.lastNoise end
+    if station and not clip and RadioMagicDurations then
+        s.duration = RadioMagicDurations[track]
+    end
+    sessions[d.item] = s
+    if isClient() and d.car and not remote then
+        if station then station.control = true end
+        s.sent = getTimestampMs()
+        s.broadcast = {vehicle=d.car:getId(), track=track, token=s.sent,
+            fm=station ~= nil, clip=station and station.clip}
+        if outgoing then
+            s.broadcast.previous = outgoing.broadcast.token
+            s.broadcast.fadeMs = fadeMs
+        end
+        sendClientCommand(d.player, "RadioMagic", "start", s.broadcast)
+    end
+    updateMix(s)
+    return true
+end
+
+function RM.play(d)
+    return play(d, nil)
+end
+
+local receivers, nextCheck = {}, {}
+-- The broadcast day starts at 06:00 so midnight stays in the same night.
+local function currentSlot()
+    local clock = getGameTime()
+    local hour = clock:getTimeOfDay()
+    local slot = "Night"
+    if hour >= 6 and hour < 12 then slot = "Morning"
+    elseif hour >= 12 and hour < 15 then slot = "Noon"
+    elseif hour >= 15 and hour < 20 then slot = "Afternoon" end
+    local start = clock:getWorldAgeHours() - ((hour + 18) % 24)
+    return slot, math.floor(start + 0.5)
+end
+
+-- Only the current owner sends controls. Other clients
+-- render an already-loaded nearby vehicle, without touching its inventory.
+Events.OnServerCommand.Add(function(module, cmd, msg)
+    if module ~= "RadioMagic" or not isClient() or not msg then return end
+    local car = getVehicleById(msg.vehicle)
+    local part = car and car:getPartById("Radio")
+    local item = part and part:getInventoryItem()
+    if not item then return end
+    local s = sessions[item]
+    if cmd == "start" and s and s.station and not s.remote then
+        s.broadcast = nil
+        s.station.control = nil
+        RM.stop(s.device)
+        s = nil
+    end
+    local overlap = s and s.remote and s.station and msg.fm and msg.previous
+        and s.remote.owner == (msg.previousOwner or msg.owner) and s.remote.token == msg.previous
+    if cmd == "start" and (not s or overlap) and part:getDeviceData() then
+        for index,id in ipairs(RadioMagicTracks) do
+            if id == msg.track then
+                local d = RM.device(getSpecificPlayer(0), item, part)
+                local station
+                if msg.fm then
+                    station = {index=index, clip=msg.clip}
+                else
+                    d.data = {rmCD=id}
+                end
+                play(d, {token=msg.token, owner=msg.owner, heard=getTimestampMs()}, station, overlap and s or nil, msg.fadeMs)
+                return
+            end
+        end
+    elseif s and s.remote and s.remote.token == msg.token and s.remote.owner == msg.owner then
+        if cmd == "takeover" and s.station and #RadioMagicTracks > 0 then
+            local state = s.station
+            state.device, state.control = s.device, true
+            receivers[item] = state
+            local slot, day = currentSlot()
+            local index = state.clip and state.index or state.index % #RadioMagicTracks + 1
+            s.device.data.rmProgramme = {slot=slot, day=day, index=index, count=state.clip and 0 or 1}
+            s.remote, s.broadcast, s.sent = nil, msg, getTimestampMs()
+        elseif cmd == "stop" then RM.stop(s.device)
+        elseif cmd == "alive" then s.remote.heard = getTimestampMs() end
+    elseif cmd == "idle" and s and s.broadcast and s.broadcast.token == msg.token then
+        s.broadcast = nil
+        if s.station then s.station.control = nil end
+        RM.stop(s.device)
+    elseif cmd == "reject" and s and s.broadcast and s.broadcast.token == msg.token then
+        s.broadcast = nil
+        if s.station then
+            s.station.control = nil
+            s.station.ready = getTimestampMs()+5000
+        end
+        RM.stop(s.device)
+    end
+end)
+
+-- Local receiver. Keep the programme cursor separate from the physical tray.
+RadioMagicFM = RadioMagicFM or {channel=RMAcoustics.fmChannel, singleLayer=false, crossfadeMs=4000, gapMs=850, every=2}
+local function playNext(player, state, device, cfg, outgoing)
+    local data = device.data
+    local legacy = player:getModData()
+    local show = data.rmProgramme or legacy.rmProgramme or {index=1, count=0}
+    local slot, day = currentSlot()
+    local segment
+    if show.day ~= day or show.slot ~= slot then
+        segment = slot
+    elseif cfg.every > 0 and show.count >= cfg.every then
+        segment = "Break"
+    end
+    local index = (show.index - 1) % #RadioMagicTracks + 1
+    local fadeMs
+    if outgoing then
+        if segment or RadioMagicTracks[index] == outgoing.track then return true end
+        local nextDuration = RadioMagicDurations[RadioMagicTracks[index]]
+        if not nextDuration then return true end
+        fadeMs = math.min(cfg.crossfadeMs, outgoing.duration/2, nextDuration/2)
+        local remaining = outgoing.duration - outgoing.elapsed
+        if remaining > fadeMs or remaining < 150 then return true end
+        fadeMs = math.floor(remaining)
+    end
+    state.index = index
+    state.clip = nil
+    local variant
+    if segment then
+        variant = show[segment] == 1 and 2 or 1
+        state.clip = "FM_" .. segment .. (variant == 1 and "1" or "2")
+    end
+    if not play(device, nil, state, outgoing, fadeMs) then
+        if outgoing then outgoing.duration = nil end
+        return false
+    end
+    if segment then
+        show[segment] = variant
+        show.day, show.slot, show.count = day, slot, 0
+    else
+        show.index = state.index % #RadioMagicTracks + 1
+        show.count = show.count + 1
+    end
+    if legacy.rmProgramme == show then legacy.rmProgramme = nil end
+    data.rmProgramme = show
+    return true
+end
+
+-- Opening a radio registers only that device. No world or inventory scans.
+function RM.watchRadio(player, device, radio, kind)
+    if not radio or radio:getIsTelevision() or kind == "VehiclePart" then return end
+    local d = receiverDevice(player, device, radio, kind)
+    if not d then return end
+    local previous = receivers[d.item]
+    if previous and previous.device.world == d.world and previous.device.radio == radio then return end
+    if previous and sessions[d.item] and sessions[d.item].station then RM.stop(previous.device) end
+    receivers[d.item] = {device=d}
+end
+
+local function attached(d)
+    if d.car then
+        return d.car:getSquare() and d.part:getInventoryItem() == d.item
+            and d.part:getDeviceData() == d.radio
+    end
+    if d.world then
+        return d.world:getSquare() and d.world:getObjectIndex() >= 0
+            and d.world:getDeviceData() == d.radio
+    end
+    return RM.carried(d.player, d.item)
+end
+
+local function updateReceiver(state, now)
+    local d = state.device
+    local radio = d.radio
+    local cfg = RadioMagicFM
+    local active = sessions[d.item]
+    local connected = not d.player:isDead() and attached(d)
+    local tuned = connected and radio:getIsTurnedOn() and not radio:hasMedia()
+        and radio:getChannel() == cfg.channel and #RadioMagicTracks > 0
+    if not tuned then
+        if active and active.station == state then RM.stop(d) end
+        if state.muted and not active then radio:cleanSoundsAndEmitter() end
+        state.muted, state.ready, state.control = nil, nil, nil
+        if not connected or (d.car and d.player:getVehicle() ~= d.car)
+            or (d.world and distance(d) > 35) then
+            receivers[d.item] = nil
+        end
+        return
+    end
+    if active and (active.station ~= state or active.outgoing or not active.duration
+        or cfg.crossfadeMs <= 0 or active.elapsed < active.duration - cfg.crossfadeMs
+        or not active.emitter:isPlaying(active.near)) then return end
+    if isClient() and d.car then
+        local driver = d.car:getDriver()
+        if not state.control and (d.player:getVehicle() ~= d.car or (driver and driver ~= d.player)) then return end
+    end
+    -- Let a loaded vehicle finish its song. Avoid cold loads beyond audible range.
+    if distance(d) >= RMAcoustics.reach(radio:getDeviceVolume()) then return end
+    if state.ready and now < state.ready then
+        local fm = radio:getEmitter()
+        if fm then
+            fm:setVolumeAll(0)
+            state.muted = true
+        end
+        return
+    end
+    state.muted = nil
+    if not playNext(d.player, state, d, cfg, active) then state.ready = now + 5000 end
+end
+
+local function tune(player)
+    local now = getTimestampMs()
+    if nextCheck[player] and now < nextCheck[player] then return end
+    nextCheck[player] = now + 100
+    local car = player:getVehicle()
+    local part = car and car:getPartById("Radio")
+    local item = part and part:getInventoryItem()
+    if item and not receivers[item] and part:getDeviceData() then
+        receivers[item] = {device=RM.device(player, item, part)}
+    end
+    for _,state in pairs(receivers) do
+        if state.device.player == player then updateReceiver(state, now) end
+    end
+end
+
+Events.OnPlayerUpdate.Add(function(player)
+    for _, s in pairs(sessions) do
+        local d = s.device
+        if d.player == player then
+            local valid = not player:isDead() and s.emitter:isPlaying(s.near)
+            if s.remote then
+                valid = valid and getTimestampMs()-s.remote.heard < 15000
+            elseif isClient() and not s.station and (not d.data.disc or not RM.carried(player, d.data.disc)) then
+                d.data.disc, d.data.rmCD = nil, nil
+                valid = false
+            end
+            if d.radio then valid = valid and d.radio:getIsTurnedOn() and not d.radio:hasMedia() end
+            if d.car then
+                valid = valid and d.car:getSquare() and d.part:getInventoryItem() == d.item
+            elseif d.world then
+                valid = valid and d.world:getSquare() and d.world:getObjectIndex() >= 0
+            else
+                valid = valid and RM.carried(player, d.item)
+            end
+            if valid then
+                if s.far and not s.emitter:isPlaying(s.far) then s.far = nil end
+                if s.cabin and not s.emitter:isPlaying(s.cabin) then
+                    s.cabin, s.lastCabin = nil, nil
+                end
+                if s.broadcast and getTimestampMs()-s.sent >= 4000 then
+                    s.sent = getTimestampMs()
+                    sendClientCommand(player, "RadioMagic", "alive", s.broadcast)
+                end
+                if s.station then
+                    s.elapsed = s.elapsed + getGameTime():getRealworldSecondsSinceLastUpdate() * 1000
+                end
+                -- Keep timing and heartbeats accurate even when mixing less often.
+                local now = getTimestampMs()
+                if not s.remote or s.outgoing or not s.spatial or player:getVehicle() == d.car
+                    or not s.nextMix or now >= s.nextMix then
+                    updateMix(s)
+                    if s.remote then s.nextMix = now + 50 end
+                end
+            else
+                if s.station then s.station.ready = getTimestampMs() + RadioMagicFM.gapMs end
+                RM.stop(d)
+            end
+        end
+    end
+    tune(player)
+end)
+Events.OnGameStart.Add(function() sessions, trays, receivers, nextCheck = {}, {}, {}, {} end)
+
+-- The stock radio window closes at ten tiles. Keep the nearest playing
+-- vehicle readable beyond that range, without keeping its controls open.
+Events.OnPostUIDraw.Add(function()
+    local nearest
+    for _, s in pairs(sessions) do
+        if s.device.car and s.distance > 0 and s.lastNear + s.lastFar > 0
+            and (not nearest or s.distance < nearest.distance) then
+            nearest = s
+        end
+    end
+    if not nearest then return end
+    local index = nearest.device.player:getPlayerNum()
+    local x = getPlayerScreenLeft(index) + getPlayerScreenWidth(index)/2
+    local y = getPlayerScreenTop(index) + getPlayerScreenHeight(index) - 68
+    local level = math.floor(100*(nearest.lastNear + nearest.lastFar) + 0.5)
+    local text = "Radio Magic   /   " .. math.floor(nearest.distance) .. " " .. getText("UI_RadioMagic_Tiles") .. "   /   " .. level .. "%"
+    getTextManager():DrawStringCentre(UIFont.Small, x+1, y+1, text, 0, 0, 0, 1)
+    getTextManager():DrawStringCentre(UIFont.Small, x, y, text, 0.65, 1, 0.8, 1)
+end)

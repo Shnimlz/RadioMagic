@@ -1,0 +1,5 @@
+{
+  "Sandbox_RadioMagic": "Radio Magic",
+  "Sandbox_RadioMagic_ZombieAttraction": "Music attracts zombies",
+  "Sandbox_RadioMagic_ZombieAttraction_tooltip": "Controls extra noise from CDs. In multiplayer the server decides. Native game sounds are unaffected."
+}
