@@ -1,5 +1,6 @@
 #![warn(clippy::all, clippy::pedantic)]
-use axaudio::dsp::{DspChain, DspParams, FilterType, StereoBiquad, apply_preset_to_params};
+include!(concat!(env!("OUT_DIR"), "/bindings.rs"));
+use dsp::{DspChain, DspParams, FilterType, StereoBiquad, apply_preset_to_params};
 use std::io::{self, Read, Write};
 
 const RATE: f32 = 48000.0;

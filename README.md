@@ -45,7 +45,7 @@ With an empty catalog, 99.4 FM displays **No music · Enable a pack**. The stand
 
 Build a standalone album from the [bilingual Album Kit guide](ALBUMS.md). The kit generates one CD per song, audio layers, track durations, localized item names and a private English Workshop draft. Distribute only tracks and artwork you have permission to share. The [Album Kit and tools](LICENSE-MIT) remain under MIT. The five bundled tracks are [DURU-AI music under CC0 1.0](https://github.com/uncle-sheepsky/duru-ai-cc0-bgm). Game assets, third-party music, libraries and voices have their own terms.
 
-Source builds require Node.js 22+, Bash, FFmpeg with libvorbis, stable Rust and a local `../axAudio` checkout exposing `src/lib.rs` with the DSP module. Revision `393284c` alone lacks that library. Use the prebuilt Album Kit to create packs without Rust. Players only need the installed mods. See [build commands](#crear-un-catálogo) and [test commands](#pruebas).
+Source builds require Node.js 22+, Bash, FFmpeg with libvorbis, stable Rust and Git. Run `git submodule update --init` before building the CLI or Studio to fetch the pinned axAudio DSP. Use the prebuilt Album Kit to create packs without Rust. Players only need the installed mods. See [build commands](#crear-un-catálogo) and [test commands](#pruebas).
 
 ## Español
 
@@ -140,7 +140,7 @@ No hay incorporación a mitad de canción ni sincronización al milisegundo. Si 
 
 Solo para desarrollo del mod base. Para añadir tus discos sin reemplazar las demos, usa el [Album Kit](ALBUMS.md#español).
 
-Requisitos de construcción: Node.js 22+, Bash, FFmpeg con libvorbis, rustup stable y `../axAudio` con `src/lib.rs` y el módulo DSP (la revisión 393284c por sí sola carece de esta biblioteca). Desde la raíz:
+Requisitos de construcción: Node.js 22+, Bash, FFmpeg con libvorbis, rustup stable y Git. Ejecuta `git submodule update --init` para descargar el DSP de axAudio antes de compilar la herramienta o Studio. Desde la raíz:
 
     ./build.sh
 

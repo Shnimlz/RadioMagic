@@ -1,0 +1,3 @@
+[submodule "vendor/axAudio"]
+	path = vendor/axAudio
+	url = https://github.com/Shnimlz/axAudio.git

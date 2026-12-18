@@ -4,7 +4,6 @@ on:
   workflow_dispatch:
   push:
     tags:
-      - "v*"
       - "studio-v*"
 
 permissions:
@@ -15,6 +14,8 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: true
 
       - name: Install Linux GPU/GUI dependencies
         run: |
@@ -57,6 +58,8 @@ jobs:
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: true
 
       - name: Install Rust stable (MSVC)
         uses: dtolnay/rust-toolchain@stable
@@ -84,6 +87,7 @@ jobs:
           New-Item -ItemType Directory -Force -Path dist | Out-Null
           Push-Location studio
           cargo build --release --locked --target x86_64-pc-windows-msvc
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           Pop-Location
           Copy-Item "studio/target/x86_64-pc-windows-msvc/release/radio-magic-studio.exe" "dist/RadioMagicStudio.exe"
 

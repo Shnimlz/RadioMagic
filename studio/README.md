@@ -1,4 +1,4 @@
-# Radio Magic Studio 0.2 · Escritorio
+# Radio Magic Studio 0.3 · Escritorio
 
 Windows x64: abre RadioMagicStudio.exe. Linux x86-64: concede permiso de ejecución y abre RadioMagicStudio.AppImage. En equipos sin FUSE usa `./RadioMagicStudio.AppImage --appimage-extract-and-run`. Usa una ventana nativa con aceleración gráfica. No requiere navegador, Node.js ni instalaciones de FFmpeg.
 
@@ -10,6 +10,8 @@ Windows x64: abre RadioMagicStudio.exe. Linux x86-64: concede permiso de ejecuci
 
 ## Desarrollo
 
-La app usa eframe, rfd y un subconjunto DSP de ../../axAudio/src/dsp. Para compilar en Linux usa cargo +stable build --release --locked desde studio. Para Windows añade el ejecutable FFmpeg x64 en ../target/native/win32/ffmpeg antes de compilar. package.sh requiere además un enlazador MinGW, el destino x86_64-pc-windows-gnu, FFmpeg en ../target/native/linux/ffmpeg y appimagetool extraído con runtime x86_64 en ../target/native. Para automatizar usa --export proyecto.json.
+La app usa GPUI y rfd. Ejecuta `git submodule update --init` desde la raíz para obtener el DSP de axAudio. En studio usa `cargo +stable build --release --locked`. Para Windows añade FFmpeg x64 en `target/native/win32/ffmpeg` desde la raíz. En Linux usa `studio/package.sh` con appimagetool y FFmpeg en `target/native/linux/ffmpeg`. Para automatizar usa `--export proyecto.json`.
+
+From the repository root run `git submodule update --init`, then `cargo +stable build --manifest-path studio/Cargo.toml --release --locked`. Windows builds need FFmpeg x64 at `target/native/win32/ffmpeg`. Linux packaging uses appimagetool and `target/native/linux/ffmpeg`.
 
 Incluye Space Grotesk (SIL OFL, véase space-grotesk-LICENSE) y ejecuta FFmpeg como proceso separado. Los binarios de prueba de FFmpeg se obtuvieron de https://github.com/eugeneware/ffmpeg-static/releases/tag/b6.0 y conservan sus licencias. Revisar licencias y código fuente correspondiente antes de redistribuir estos binarios.
