@@ -2,18 +2,27 @@ use crate::{
     StudioView,
     album::Visibility,
     card_shadow,
-    download::{self, Format},
-    open_path,
+    download::{
+        self, DownloadEvent, DownloadMode, DownloadOutcome, DownloadRequest, Format, Inspection,
+        LARGE_PLAYLIST_WARN_THRESHOLD, LONG_TRACK_WARN_SECS, MAX_ALBUM_TRACKS, ProgressStage,
+        SourcePlan,
+    },
+    open_path, pill,
     settings::Language,
     theme::{Palette, ThemeId},
+    truncate_filename,
 };
 use gpui::{
     Context, Div, FontWeight, SharedString, Stateful, div, linear_color_stop, linear_gradient,
-    prelude::*, px,
+    prelude::*, px, relative,
 };
-use std::sync::{
-    Arc,
-    atomic::{AtomicBool, Ordering},
+use std::{
+    sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+        mpsc,
+    },
+    time::Duration,
 };
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -25,8 +34,60 @@ pub enum Page {
     Visibility,
 }
 
+pub struct DownloadPreview {
+    pub inspection: Inspection,
+    pub mode: DownloadMode,
+    pub limit: usize,
+    pub cached_count: usize,
+}
+
+pub struct DownloadProgress {
+    pub completed: usize,
+    pub total: usize,
+    pub current_title: String,
+    pub stage: ProgressStage,
+    pub reused: usize,
+    pub failed: usize,
+}
+
+#[derive(Default)]
+pub enum DownloadPhase {
+    #[default]
+    Idle,
+    Inspecting {
+        cancel: Arc<AtomicBool>,
+    },
+    Running {
+        cancel: Arc<AtomicBool>,
+        progress: DownloadProgress,
+    },
+}
+
+#[derive(Default)]
+pub struct DownloadState {
+    pub phase: DownloadPhase,
+    pub preview: Option<DownloadPreview>,
+    pub last_outcome: Option<DownloadOutcome>,
+}
+
+impl DownloadState {
+    #[must_use]
+    pub fn is_busy(&self) -> bool {
+        !matches!(self.phase, DownloadPhase::Idle)
+    }
+}
+
 pub fn button(
     id: &'static str,
+    text: impl Into<SharedString>,
+    p: Palette,
+    active: bool,
+) -> Stateful<Div> {
+    button_id(id, text, p, active)
+}
+
+fn button_id(
+    id: impl Into<gpui::ElementId>,
     text: impl Into<SharedString>,
     p: Palette,
     active: bool,
@@ -83,14 +144,39 @@ impl Visibility {
     }
 }
 
+fn stage_label(stage: ProgressStage, l: Language) -> &'static str {
+    match stage {
+        ProgressStage::Downloading => l.pick("Downloading…", "Descargando…", "Baixando…"),
+        ProgressStage::Converting => l.pick("Converting…", "Convirtiendo…", "Convertendo…"),
+        ProgressStage::Splitting => l.pick(
+            "Splitting chapter…",
+            "Dividiendo capítulo…",
+            "Dividindo capítulo…",
+        ),
+        ProgressStage::Waiting => l.pick(
+            "Pacing requests…",
+            "Pausa anti-límite…",
+            "Pausa entre requisições…",
+        ),
+        ProgressStage::Reusing => l.pick(
+            "Reusing from disk…",
+            "Reutilizando del disco…",
+            "Reutilizando do disco…",
+        ),
+    }
+}
+
 impl StudioView {
     pub fn navigate(&mut self, page: Page, cx: &mut Context<Self>) {
-        if self.exporting || self.dialog_open {
+        if self.exporting || self.dialog_open || self.download.is_busy() {
             return;
         }
         self.commit_track_edit(cx);
         self.panel_error = None;
         self.page = page;
+        if page == Page::Download {
+            self.refresh_download_preview();
+        }
         cx.notify();
     }
 
@@ -103,6 +189,55 @@ impl StudioView {
             );
             format!("{message} · {e}")
         });
+    }
+
+    fn remaining_album_slots(&self) -> usize {
+        MAX_ALBUM_TRACKS.saturating_sub(self.album.tracks.len())
+    }
+
+    fn refresh_download_preview(&mut self) {
+        let remaining = self.remaining_album_slots();
+        let format = self.format;
+        let base_dest = self.settings.download_dir();
+        if let Some(prev) = self.download.preview.as_mut() {
+            let max_items = prev
+                .inspection
+                .total_items_for_mode(prev.mode)
+                .min(remaining);
+            if max_items == 0 {
+                prev.limit = 0;
+            } else if prev.limit == 0 || prev.limit > max_items {
+                prev.limit = max_items;
+            }
+            prev.cached_count = base_dest.as_deref().map_or(0, |dest| {
+                download::count_cached_tracks(&prev.inspection, prev.mode, prev.limit, format, dest)
+            });
+        }
+    }
+
+    fn set_download_mode(&mut self, mode: DownloadMode, cx: &mut Context<Self>) {
+        let remaining = self.remaining_album_slots();
+        if let Some(prev) = self.download.preview.as_mut() {
+            prev.mode = mode;
+            prev.limit = prev.inspection.default_limit(mode, remaining);
+        }
+        self.download.last_outcome = None;
+        self.refresh_download_preview();
+        cx.notify();
+    }
+
+    fn set_download_limit(&mut self, limit: usize, cx: &mut Context<Self>) {
+        let remaining = self.remaining_album_slots();
+        if let Some(prev) = self.download.preview.as_mut() {
+            let max_items = prev
+                .inspection
+                .total_items_for_mode(prev.mode)
+                .min(remaining);
+            prev.limit = limit.min(max_items);
+        }
+        self.download.last_outcome = None;
+        self.refresh_download_preview();
+        cx.notify();
     }
 
     fn languages(&self, p: Palette, cx: &mut Context<Self>) -> Div {
@@ -298,6 +433,7 @@ impl StudioView {
                             if let Some(dir) = dir {
                                 this.settings.downloads = Some(dir);
                                 this.save_settings();
+                                this.refresh_download_preview();
                             }
                         },
                     );
@@ -305,8 +441,110 @@ impl StudioView {
             )
     }
 
+    fn begin_inspect(&mut self, cx: &mut Context<Self>) {
+        if self.dialog_open || self.exporting || self.download.is_busy() {
+            return;
+        }
+        let l = self.settings.language;
+        let url = self.url_input.read(cx).value().trim().to_owned();
+        if url.is_empty() {
+            self.panel_error = Some(
+                l.pick(
+                    "Enter an HTTP or HTTPS link",
+                    "Introduce un enlace HTTP o HTTPS",
+                    "Insira um link HTTP ou HTTPS",
+                )
+                .into(),
+            );
+            cx.notify();
+            return;
+        }
+
+        let cancel = Arc::new(AtomicBool::new(false));
+        let worker_cancel = cancel.clone();
+        let cache = self.tool_cache.clone();
+        self.download.phase = DownloadPhase::Inspecting { cancel };
+        self.download.preview = None;
+        self.download.last_outcome = None;
+        self.panel_error = None;
+        cx.notify();
+
+        let (tx, rx) = mpsc::channel();
+        std::thread::spawn(move || {
+            let res = download::inspect(&url, &cache, &worker_cancel, l);
+            let _ = tx.send(res);
+        });
+
+        cx.spawn(async move |this, cx| {
+            loop {
+                cx.background_executor()
+                    .timer(Duration::from_millis(40))
+                    .await;
+                match rx.try_recv() {
+                    Ok(result) => {
+                        let _ = this.update(cx, |studio, cx| {
+                            let cancelled = match &studio.download.phase {
+                                DownloadPhase::Inspecting { cancel } => {
+                                    cancel.load(Ordering::Relaxed)
+                                }
+                                _ => false,
+                            };
+                            studio.download.phase = DownloadPhase::Idle;
+                            match result {
+                                Ok(inspection) if !cancelled => {
+                                    let mode = inspection.default_mode();
+                                    let remaining = studio.remaining_album_slots();
+                                    let limit = inspection.default_limit(mode, remaining);
+                                    let cached_count =
+                                        studio.settings.download_dir().as_deref().map_or(0, |d| {
+                                            download::count_cached_tracks(
+                                                &inspection,
+                                                mode,
+                                                limit,
+                                                studio.format,
+                                                d,
+                                            )
+                                        });
+                                    studio.download.preview = Some(DownloadPreview {
+                                        inspection,
+                                        mode,
+                                        limit,
+                                        cached_count,
+                                    });
+                                }
+                                Err(e) if !cancelled => {
+                                    studio.panel_error = Some(format!("{e:#}"));
+                                }
+                                _ => {}
+                            }
+                            cx.notify();
+                        });
+                        break;
+                    }
+                    Err(mpsc::TryRecvError::Empty) => continue,
+                    Err(mpsc::TryRecvError::Disconnected) => {
+                        let _ = this.update(cx, |studio, cx| {
+                            studio.download.phase = DownloadPhase::Idle;
+                            studio.panel_error = Some(
+                                l.pick(
+                                    "Link inspection interrupted",
+                                    "Análisis de enlace interrumpido",
+                                    "Análise do link interrompida",
+                                )
+                                .into(),
+                            );
+                            cx.notify();
+                        });
+                        break;
+                    }
+                }
+            }
+        })
+        .detach();
+    }
+
     fn begin_download(&mut self, cx: &mut Context<Self>) {
-        if self.dialog_open || self.cancel.is_some() {
+        if self.dialog_open || self.exporting || self.download.is_busy() {
             return;
         }
         let l = self.settings.language;
@@ -318,81 +556,1067 @@ impl StudioView {
             cx.notify();
             return;
         };
-        let url = self.url_input.read(cx).value().to_owned();
-        let format = self.format;
+        let remaining = self.remaining_album_slots();
+        if remaining == 0 {
+            self.panel_error = Some(
+                l.pick(
+                    "Album already has the maximum of 999 tracks",
+                    "El álbum ya alcanzó el máximo de 999 pistas",
+                    "O álbum já atingiu o limite máximo de 999 faixas",
+                )
+                .into(),
+            );
+            cx.notify();
+            return;
+        }
+        let Some(preview) = self.download.preview.as_ref() else {
+            self.begin_inspect(cx);
+            return;
+        };
+        let total = preview
+            .limit
+            .min(preview.inspection.total_items_for_mode(preview.mode))
+            .min(remaining);
+        if total == 0 {
+            return;
+        }
+
+        let req = DownloadRequest {
+            inspection: preview.inspection.clone(),
+            mode: preview.mode,
+            limit: total,
+            format: self.format,
+            dest,
+        };
         let cancel = Arc::new(AtomicBool::new(false));
-        self.cancel = Some(cancel.clone());
-        self.panel_error = None;
-        self.run_dialog(
-            cx,
-            move || download::fetch(&url, format, &dest, &cancel, l),
-            move |this, result, cx| {
-                let cancelled = this
-                    .cancel
-                    .take()
-                    .is_some_and(|c| c.load(Ordering::Relaxed));
-                match result {
-                    Ok((path, title)) => {
-                        this.status_msg = format!(
-                            "{} · {title}",
-                            l.pick("Added", "Pista añadida", "Faixa adicionada")
-                        );
-                        this.status_is_error = false;
-                        this.album.tracks.push((path, title));
-                        this.url_input.update(cx, |i, cx| i.set_value("", cx));
-                        this.search_input.update(cx, |i, cx| i.set_value("", cx));
-                        this.navigate(Page::Editor, cx);
-                    }
-                    Err(e) if !cancelled => this.panel_error = Some(format!("{e:#}")),
-                    Err(_) => {}
-                }
+        let worker_cancel = cancel.clone();
+        let cache = self.tool_cache.clone();
+
+        self.download.phase = DownloadPhase::Running {
+            cancel,
+            progress: DownloadProgress {
+                completed: 0,
+                total,
+                current_title: String::new(),
+                stage: ProgressStage::Downloading,
+                reused: 0,
+                failed: 0,
             },
-        );
+        };
+        self.download.last_outcome = None;
+        self.panel_error = None;
         cx.notify();
+
+        let (tx, rx) = mpsc::channel();
+        std::thread::spawn(move || {
+            download::execute(&req, &cache, &worker_cancel, l, |ev| {
+                let _ = tx.send(ev);
+            });
+        });
+
+        cx.spawn(async move |this, cx| {
+            let mut single_title: Option<String> = None;
+            let mut inserted_tracks = 0usize;
+            loop {
+                cx.background_executor()
+                    .timer(Duration::from_millis(60))
+                    .await;
+                let mut latest_progress: Option<DownloadProgress> = None;
+                let mut ready_tracks: Vec<(std::path::PathBuf, String)> = Vec::new();
+                let mut final_outcome: Option<DownloadOutcome> = None;
+                let mut disconnected = false;
+
+                loop {
+                    match rx.try_recv() {
+                        Ok(DownloadEvent::Progress {
+                            completed,
+                            total,
+                            current_title,
+                            stage,
+                            reused,
+                            failed,
+                        }) => {
+                            latest_progress = Some(DownloadProgress {
+                                completed,
+                                total,
+                                current_title,
+                                stage,
+                                reused,
+                                failed,
+                            });
+                        }
+                        Ok(DownloadEvent::TrackReady { path, title }) => {
+                            ready_tracks.push((path, title));
+                        }
+                        Ok(DownloadEvent::Finished(outcome)) => {
+                            final_outcome = Some(outcome);
+                            break;
+                        }
+                        Err(mpsc::TryRecvError::Empty) => break,
+                        Err(mpsc::TryRecvError::Disconnected) => {
+                            disconnected = true;
+                            break;
+                        }
+                    }
+                }
+
+                let ok = this.update(cx, |studio, cx| {
+                    for (path, title) in ready_tracks {
+                        if single_title.is_none() {
+                            single_title = Some(title.clone());
+                        }
+                        if studio.add_downloaded_track(path, title) {
+                            inserted_tracks += 1;
+                        }
+                    }
+                    if let Some(prog) = latest_progress
+                        && let DownloadPhase::Running { progress, .. } = &mut studio.download.phase
+                    {
+                        *progress = prog;
+                    }
+
+                    if let Some(outcome) = final_outcome.take() {
+                        studio.download.phase = DownloadPhase::Idle;
+                        let clean = !outcome.cancelled
+                            && outcome.failures.is_empty()
+                            && outcome.stopped_early_reason.is_none()
+                            && outcome.fatal_error.is_none();
+
+                        if clean && outcome.added > 0 {
+                            studio.status_msg = if outcome.added == 1 {
+                                let title = single_title.take().unwrap_or_default();
+                                format!(
+                                    "{} · {title}",
+                                    l.pick("Added", "Pista añadida", "Faixa adicionada")
+                                )
+                            } else if outcome.reused > 0 {
+                                format!(
+                                    "{} {} · {} {}",
+                                    l.pick("Added", "Añadidas", "Adicionadas"),
+                                    outcome.added,
+                                    outcome.reused,
+                                    l.pick("reused", "reutilizadas", "reutilizadas"),
+                                )
+                            } else {
+                                format!(
+                                    "{} {} {}",
+                                    l.pick("Added", "Añadidas", "Adicionadas"),
+                                    outcome.added,
+                                    l.pick("tracks", "pistas", "faixas"),
+                                )
+                            };
+                            studio.status_is_error = false;
+                            studio.download.preview = None;
+                            studio.download.last_outcome = None;
+                            studio.url_input.update(cx, |i, cx| i.set_value("", cx));
+                            studio.search_input.update(cx, |i, cx| i.set_value("", cx));
+                            studio.navigate(Page::Editor, cx);
+                        } else if let Some(err) = outcome.fatal_error.clone()
+                            && outcome.added == 0
+                            && !outcome.cancelled
+                        {
+                            studio.panel_error = Some(err);
+                            studio.refresh_download_preview();
+                        } else {
+                            if inserted_tracks > 0 {
+                                studio.status_msg = format!(
+                                    "+{inserted_tracks} · {} total",
+                                    studio.album.tracks.len()
+                                );
+                                studio.status_is_error = false;
+                            }
+                            studio.download.last_outcome = Some(outcome);
+                            studio.refresh_download_preview();
+                        }
+                    } else if disconnected {
+                        studio.download.phase = DownloadPhase::Idle;
+                        studio.panel_error = Some(
+                            l.pick(
+                                "Download interrupted",
+                                "Descarga interrumpida",
+                                "Download interrompido",
+                            )
+                            .into(),
+                        );
+                        studio.refresh_download_preview();
+                    }
+                    cx.notify();
+                });
+
+                if disconnected || ok.is_err() {
+                    break;
+                }
+                let still_running = this
+                    .read_with(cx, |studio, _| {
+                        matches!(studio.download.phase, DownloadPhase::Running { .. })
+                    })
+                    .unwrap_or(false);
+                if !still_running {
+                    break;
+                }
+            }
+        })
+        .detach();
+    }
+
+    fn render_download_preview(
+        &self,
+        preview: &DownloadPreview,
+        p: Palette,
+        cx: &mut Context<Self>,
+    ) -> Div {
+        let l = self.settings.language;
+        let remaining = self.remaining_album_slots();
+        let total_for_mode = preview.inspection.total_items_for_mode(preview.mode);
+        let effective_max = total_for_mode.min(remaining);
+        let selected_count = preview.limit.min(effective_max);
+
+        let (title, type_badge, extra_badge, cap_badge, duration_badge) =
+            match &preview.inspection.plan {
+                SourcePlan::Single { entry, chapters } => {
+                    let kind = if chapters.len() >= 2 {
+                        format!(
+                            "{} · {} {}",
+                            l.pick("Mix", "Mix", "Mix"),
+                            chapters.len(),
+                            l.pick("chapters", "capítulos", "capítulos")
+                        )
+                    } else {
+                        l.pick("Single track", "Una pista", "Faixa única")
+                            .to_owned()
+                    };
+                    let dur = entry.duration_secs.map(download::format_duration);
+                    (entry.title.clone(), kind, None, None, dur)
+                }
+                SourcePlan::Collection {
+                    title,
+                    is_dynamic_mix,
+                    truncated_at_cap,
+                    entries,
+                    unavailable_count,
+                    ..
+                } => {
+                    let kind = if *is_dynamic_mix {
+                        format!(
+                            "YouTube Mix · {} {}",
+                            entries.len(),
+                            l.pick("loaded", "cargadas", "carregadas")
+                        )
+                    } else {
+                        format!(
+                            "Playlist · {} {}",
+                            entries.len(),
+                            l.pick("tracks", "pistas", "faixas")
+                        )
+                    };
+                    let unavail = (*unavailable_count > 0).then(|| {
+                        format!(
+                            "{unavailable_count} {}",
+                            l.pick("unavailable", "no disponibles", "indisponíveis")
+                        )
+                    });
+                    let cap = (*truncated_at_cap).then(|| {
+                        if *is_dynamic_mix {
+                            l.pick("Capped at 250", "Tope 250", "Limite 250")
+                        } else {
+                            l.pick("Capped at 999", "Tope 999", "Limite 999")
+                        }
+                    });
+                    (title.clone(), kind, unavail, cap, None)
+                }
+            };
+
+        let mut card = div()
+            .flex()
+            .flex_col()
+            .gap(px(10.))
+            .p(px(14.))
+            .rounded(px(14.))
+            .bg(p.field);
+
+        // Header + badges
+        let mut badges = row()
+            .flex_wrap()
+            .child(pill(type_badge, p.end, p.end.opacity(0.14)));
+        if let Some(dur) = duration_badge {
+            badges = badges.child(pill(dur, p.start, p.start.opacity(0.16)));
+        }
+        if let Some(unavail) = extra_badge {
+            badges = badges.child(pill(unavail, p.text_muted, p.card_raised));
+        }
+        if let Some(cap) = cap_badge {
+            badges = badges.child(pill(cap, p.warning, p.warning.opacity(0.16)));
+        }
+
+        card = card.child(
+            div()
+                .flex()
+                .flex_col()
+                .gap(px(6.))
+                .child(
+                    div()
+                        .text_size(px(15.))
+                        .font_weight(FontWeight::BOLD)
+                        .text_color(p.text_primary)
+                        .child(truncate_filename(&title, 76)),
+                )
+                .child(badges),
+        );
+
+        // Mode switcher (Single with chapters OR Collection with single_video_url)
+        match &preview.inspection.plan {
+            SourcePlan::Single { chapters, .. } if chapters.len() >= 2 => {
+                let ch_count = chapters.len();
+                card = card.child(
+                    row()
+                        .flex_wrap()
+                        .child(
+                            button(
+                                "mode-chapters",
+                                format!(
+                                    "{} ({ch_count})",
+                                    l.pick(
+                                        "Split by chapters",
+                                        "Dividir por capítulos",
+                                        "Dividir por capítulos"
+                                    )
+                                ),
+                                p,
+                                preview.mode == DownloadMode::SplitChapters,
+                            )
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.set_download_mode(DownloadMode::SplitChapters, cx);
+                            })),
+                        )
+                        .child(
+                            button(
+                                "mode-whole",
+                                l.pick(
+                                    "Whole track (1)",
+                                    "Pista completa (1)",
+                                    "Faixa inteira (1)",
+                                ),
+                                p,
+                                preview.mode == DownloadMode::SingleWhole,
+                            )
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.set_download_mode(DownloadMode::SingleWhole, cx);
+                            })),
+                        ),
+                );
+            }
+            SourcePlan::Collection {
+                is_dynamic_mix,
+                entries,
+                single_video_url: Some(_),
+                ..
+            } => {
+                let col_label = if *is_dynamic_mix {
+                    format!(
+                        "{} ({})",
+                        l.pick("Mix queue", "Cola del Mix", "Fila do Mix"),
+                        entries.len()
+                    )
+                } else {
+                    format!(
+                        "{} ({})",
+                        l.pick("Full playlist", "Playlist entera", "Playlist inteira"),
+                        entries.len()
+                    )
+                };
+                card = card.child(
+                    row()
+                        .flex_wrap()
+                        .child(
+                            button(
+                                "mode-collection",
+                                col_label,
+                                p,
+                                preview.mode == DownloadMode::Collection,
+                            )
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.set_download_mode(DownloadMode::Collection, cx);
+                            })),
+                        )
+                        .child(
+                            button(
+                                "mode-single-item",
+                                l.pick("Only this track", "Solo esta pista", "Só esta faixa"),
+                                p,
+                                preview.mode == DownloadMode::SingleWhole,
+                            )
+                            .on_click(cx.listener(|this, _, _, cx| {
+                                this.set_download_mode(DownloadMode::SingleWhole, cx);
+                            })),
+                        ),
+                );
+            }
+            _ => {}
+        }
+
+        // Limit presets for multi-track modes
+        if effective_max > 1 {
+            let mut presets: Vec<usize> = [10, 25, 50, 100, 250]
+                .into_iter()
+                .filter(|&n| n < effective_max)
+                .collect();
+            presets.push(effective_max);
+
+            card = card.child(
+                row()
+                    .flex_wrap()
+                    .child(label(l.pick("Limit:", "Límite:", "Limite:"), p))
+                    .children(presets.into_iter().map(|n| {
+                        let is_all = n == effective_max;
+                        let text = if is_all {
+                            format!("{} ({n})", l.pick("All", "Todas", "Todas"))
+                        } else {
+                            n.to_string()
+                        };
+                        button_id(("limit", n), text, p, selected_count == n).on_click(
+                            cx.listener(move |this, _, _, cx| this.set_download_limit(n, cx)),
+                        )
+                    })),
+            );
+        }
+
+        if effective_max < total_for_mode {
+            card = card.child(
+                div()
+                    .text_size(px(12.))
+                    .text_color(p.warning)
+                    .child(format!(
+                        "{}: {effective_max} / {total_for_mode} (max {MAX_ALBUM_TRACKS})",
+                        l.pick(
+                            "Album space remaining",
+                            "Espacio libre en el álbum",
+                            "Espaço livre no álbum"
+                        )
+                    )),
+            );
+        }
+
+        // Target subfolder + dedup resume indicator
+        if matches!(
+            preview.mode,
+            DownloadMode::Collection | DownloadMode::SplitChapters
+        ) && let Some(base) = self.settings.download_dir()
+        {
+            let target = preview.inspection.target_dir(preview.mode, &base);
+            if let Some(sub) = target.file_name().and_then(|n| n.to_str()) {
+                card = card.child(label(
+                    format!("{} · {sub}", l.pick("Subfolder", "Subcarpeta", "Subpasta")),
+                    p,
+                ));
+            }
+        }
+
+        if preview.cached_count > 0 {
+            card = card.child(
+                div()
+                    .text_size(px(12.5))
+                    .font_weight(FontWeight::MEDIUM)
+                    .text_color(p.end)
+                    .child(format!(
+                        "{} {} · {}",
+                        preview.cached_count,
+                        l.pick("already on disk", "ya en disco", "já no disco"),
+                        l.pick(
+                            "will be reused without re-downloading",
+                            "se añadirán sin volver a descargar",
+                            "serão reutilizadas sem baixar de novo"
+                        )
+                    )),
+            );
+        }
+
+        // Sample preview of first 4 items in batch modes
+        let sample_titles: Vec<String> = match (&preview.inspection.plan, preview.mode) {
+            (SourcePlan::Collection { entries, .. }, DownloadMode::Collection) => entries
+                .iter()
+                .take(selected_count.min(4))
+                .enumerate()
+                .map(|(i, e)| format!("{:02} · {}", i + 1, truncate_filename(&e.title, 68)))
+                .collect(),
+            (SourcePlan::Single { chapters, .. }, DownloadMode::SplitChapters) => chapters
+                .iter()
+                .take(selected_count.min(4))
+                .map(|ch| {
+                    format!(
+                        "{:02} · {} ({})",
+                        ch.index,
+                        truncate_filename(&ch.title, 58),
+                        download::format_duration(ch.end_secs - ch.start_secs)
+                    )
+                })
+                .collect(),
+            _ => Vec::new(),
+        };
+        if !sample_titles.is_empty() {
+            let mut list = div()
+                .flex()
+                .flex_col()
+                .gap(px(3.))
+                .px(px(10.))
+                .py(px(8.))
+                .rounded(px(9.))
+                .bg(p.bg.opacity(0.45))
+                .font_family("IBM Plex Mono")
+                .text_size(px(11.5))
+                .text_color(p.text_secondary);
+            for line in &sample_titles {
+                list = list.child(div().child(line.clone()));
+            }
+            if selected_count > sample_titles.len() {
+                let rest = selected_count - sample_titles.len();
+                list = list.child(
+                    div()
+                        .text_color(p.text_muted)
+                        .child(format!("… +{rest} {}", l.pick("more", "más", "mais"))),
+                );
+            }
+            card = card.child(list);
+        }
+
+        // Honest engineering warnings
+        if selected_count > LARGE_PLAYLIST_WARN_THRESHOLD {
+            card = card.child(
+                div()
+                    .text_size(px(12.))
+                    .text_color(p.warning)
+                    .child(l.pick(
+                        "100+ tracks · YouTube may rate-limit without login, FLAC uses several GB, and Project Zomboid recommends 40–100 active tracks per pack.",
+                        "100+ pistas · YouTube puede limitar peticiones sin sesión, FLAC ocupa varios GB y Project Zomboid recomienda 40–100 pistas activas por pack.",
+                        "100+ faixas · O YouTube pode limitar requisições sem login, FLAC ocupa vários GB e o Project Zomboid recomenda 40–100 faixas ativas por pacote.",
+                    )),
+            );
+        }
+
+        if preview.mode == DownloadMode::SingleWhole
+            && let SourcePlan::Single { entry, .. } = &preview.inspection.plan
+            && let Some(dur) = entry.duration_secs
+            && dur >= LONG_TRACK_WARN_SECS
+        {
+            card = card.child(
+                div()
+                    .text_size(px(12.))
+                    .text_color(p.warning)
+                    .child(format!(
+                        "{} ({}) · {}",
+                        l.pick("Long single audio", "Audio largo sin dividir", "Áudio longo único"),
+                        download::format_duration(dur),
+                        l.pick(
+                            "high FMOD RAM in Project Zomboid and large temp disk usage during export.",
+                            "alto uso de RAM FMOD en Project Zomboid y varios GB temporales al exportar.",
+                            "alto uso de RAM FMOD no Project Zomboid e muito espaço temporário ao exportar.",
+                        )
+                    )),
+            );
+        }
+
+        if preview.mode == DownloadMode::Collection
+            && matches!(
+                preview.inspection.plan,
+                SourcePlan::Collection {
+                    is_dynamic_mix: true,
+                    ..
+                }
+            )
+        {
+            card = card.child(
+                div()
+                    .text_size(px(12.))
+                    .text_color(p.text_muted)
+                    .child(l.pick(
+                        "YouTube Mixes are dynamic queues generated without browser login; exact size and order depend on YouTube.",
+                        "Los Mix de YouTube son colas dinámicas generadas sin sesión del navegador; el tamaño y orden dependen de YouTube.",
+                        "Mixes do YouTube são filas dinâmicas geradas sem login do navegador; o tamanho e a ordem dependem do YouTube.",
+                    )),
+            );
+        }
+
+        card
+    }
+
+    fn render_download_outcome(
+        &self,
+        outcome: &DownloadOutcome,
+        p: Palette,
+        cx: &mut Context<Self>,
+    ) -> Div {
+        let l = self.settings.language;
+        let dir = outcome.target_dir.clone();
+        let mut summary_parts = vec![format!(
+            "{} {}",
+            outcome.added,
+            l.pick("added", "añadidas", "adicionadas")
+        )];
+        if outcome.reused > 0 {
+            summary_parts.push(format!(
+                "{} {}",
+                outcome.reused,
+                l.pick("reused", "reutilizadas", "reutilizadas")
+            ));
+        }
+        if !outcome.failures.is_empty() {
+            summary_parts.push(format!(
+                "{} {}",
+                outcome.failures.len(),
+                l.pick("failed", "fallidas", "falharam")
+            ));
+        }
+
+        let mut box_div = div()
+            .flex()
+            .flex_col()
+            .gap(px(8.))
+            .p(px(14.))
+            .rounded(px(14.))
+            .bg(p.field)
+            .child(
+                row()
+                    .justify_between()
+                    .child(
+                        div()
+                            .text_size(px(13.5))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(if outcome.rate_limited || !outcome.failures.is_empty() {
+                                p.warning
+                            } else {
+                                p.end
+                            })
+                            .child(summary_parts.join(" · ")),
+                    )
+                    .child(if outcome.cancelled {
+                        pill(
+                            l.pick("Cancelled", "Cancelado", "Cancelado"),
+                            p.text_secondary,
+                            p.card_raised,
+                        )
+                    } else if outcome.rate_limited {
+                        pill(
+                            l.pick("Rate limited", "Límite YouTube", "Limite YouTube"),
+                            p.warning,
+                            p.warning.opacity(0.16),
+                        )
+                    } else {
+                        pill(
+                            l.pick("Partial", "Parcial", "Parcial"),
+                            p.warning,
+                            p.warning.opacity(0.16),
+                        )
+                    }),
+            );
+
+        if let Some(reason) = &outcome.stopped_early_reason {
+            box_div = box_div.child(
+                div()
+                    .text_size(px(12.5))
+                    .text_color(p.warning)
+                    .child(reason.clone()),
+            );
+        } else if outcome.cancelled && outcome.added > 0 {
+            box_div = box_div.child(label(
+                l.pick(
+                    "Completed tracks were saved to disk and kept in your album. Click Resume later to finish.",
+                    "Las pistas completadas se guardaron en disco y se conservaron en el álbum. Pulsa Reanudar cuando quieras terminar.",
+                    "As faixas concluídas foram salvas no disco e mantidas no álbum. Clique em Retomar quando quiser terminar.",
+                ),
+                p,
+            ));
+        }
+
+        if let Some(fatal) = &outcome.fatal_error {
+            box_div = box_div.child(
+                div()
+                    .text_size(px(12.5))
+                    .text_color(p.danger)
+                    .child(fatal.clone()),
+            );
+        }
+
+        if !outcome.failures.is_empty() {
+            let mut fail_list = div()
+                .flex()
+                .flex_col()
+                .gap(px(3.))
+                .font_family("IBM Plex Mono")
+                .text_size(px(11.))
+                .text_color(p.text_muted);
+            for f in outcome.failures.iter().take(3) {
+                fail_list = fail_list.child(div().child(format!(
+                    "× {} · {}",
+                    truncate_filename(&f.title, 34),
+                    truncate_filename(&f.reason, 48)
+                )));
+            }
+            if outcome.failures.len() > 3 {
+                let extra = outcome.failures.len() - 3;
+                fail_list = fail_list.child(div().child(format!(
+                    "… +{extra} {}",
+                    l.pick("more errors", "errores más", "mais erros")
+                )));
+            }
+            box_div = box_div.child(fail_list);
+        }
+
+        box_div.child(
+            row()
+                .child(
+                    button(
+                        "open-dl-dir",
+                        l.pick("Open folder", "Abrir carpeta", "Abrir pasta"),
+                        p,
+                        false,
+                    )
+                    .on_click(move |_, _, _| open_path(&dir)),
+                )
+                .child(
+                    button(
+                        "go-editor",
+                        l.pick("Go to editor", "Ir al editor", "Ir para o editor"),
+                        p,
+                        true,
+                    )
+                    .on_click(cx.listener(|this, _, _, cx| this.navigate(Page::Editor, cx))),
+                ),
+        )
     }
 
     fn download_page(&self, p: Palette, cx: &mut Context<Self>) -> Div {
         let l = self.settings.language;
-        let working = self.cancel.is_some();
-        div().flex().flex_col().gap(px(18.))
-            .child(row().justify_between().child(heading(l.pick("Download a track","Descargar una pista","Baixar uma faixa")))
-                .when(!working, |el| el.child(self.back(p,cx))))
-            .child(label(l.pick("Paste a YouTube link or another yt-dlp source. One track per link. Use authorized audio only.","Pega un enlace de YouTube u otra fuente de yt-dlp. Una pista por enlace. Usa solo audio autorizado.","Cole um link do YouTube ou de outra fonte do yt-dlp. Uma faixa por link. Use apenas áudio autorizado."),p))
-            .when(!working, |el| el.child(self.url_input.clone()))
-            .child(row().children(Format::ALL.into_iter().map(|f| {
-                button(f.name(),f.name(),p,f==self.format)
-                    .when(!working, |b| b.on_click(cx.listener(move |this,_,_,cx| {
+        let working = self.download.is_busy();
+        let has_preview = self.download.preview.is_some();
+
+        let mut page = div()
+            .flex()
+            .flex_col()
+            .gap(px(14.))
+            .child(
+                row()
+                    .justify_between()
+                    .child(heading(l.pick(
+                        "Download audio",
+                        "Descargar audio",
+                        "Baixar áudio",
+                    )))
+                    .when(!working, |el| el.child(self.back(p, cx))),
+            )
+            .child(label(
+                l.pick(
+                    "Paste a YouTube track, playlist (100+ tracks), Mix, or chaptered mix link. Use authorized audio only.",
+                    "Pega un enlace de pista, playlist (100+ temas), Mix de YouTube o mix con capítulos. Usa solo audio autorizado.",
+                    "Cole um link de faixa, playlist (100+ faixas), Mix do YouTube ou mix com capítulos. Use apenas áudio autorizado.",
+                ),
+                p,
+            ));
+
+        if !working {
+            page = page.child(
+                row()
+                    .child(div().flex_1().min_w_0().child(self.url_input.clone()))
+                    .child(
+                        button(
+                            "inspect",
+                            l.pick("Inspect", "Analizar", "Analisar"),
+                            p,
+                            !has_preview,
+                        )
+                        .on_click(cx.listener(|this, _, _, cx| this.begin_inspect(cx))),
+                    ),
+            );
+        }
+
+        page = page
+            .child(row().flex_wrap().children(Format::ALL.into_iter().map(|f| {
+                button(f.name(), f.name(), p, f == self.format).when(!working, |b| {
+                    b.on_click(cx.listener(move |this, _, _, cx| {
                         this.format = f;
+                        this.refresh_download_preview();
                         cx.notify();
-                    })))
+                    }))
+                })
             })))
-            .child(label(l.pick("Recommended · FLAC avoids another lossy encode before mixing. The mod always receives five OGG layers.","Recomendado · FLAC evita otra compresión con pérdida antes de mezclar. El mod siempre recibe cinco capas OGG.","Recomendado · FLAC evita outra compressão com perdas antes da mixagem. O mod sempre recebe cinco camadas OGG."),p))
-            .when(!working, |el| el.child(self.download_folder(p,cx)))
-            .child(if let Some(cancel) = self.cancel.clone() {
-                row().justify_between().child(label(l.pick("Downloading and converting…","Descargando y convirtiendo…","Baixando e convertendo…"),p))
-                    .child(button("cancel",l.pick("Cancel","Cancelar","Cancelar"),p,false).on_click(move |_,_,_| cancel.store(true,Ordering::Relaxed)))
-            } else {
-                row().child(button("fetch",l.pick("Download and add","Descargar y añadir","Baixar e adicionar"),p,true)
-                    .on_click(cx.listener(|this,_,_,cx| this.begin_download(cx))))
-            })
+            .child(label(
+                l.pick(
+                    "FLAC avoids another lossy encode. For 100+ tracks, OGG or Opus saves several GB on disk. The mod always exports five OGG layers.",
+                    "FLAC evita otra compresión con pérdida. Para 100+ pistas, OGG u Opus ahorra varios GB en disco. El mod siempre genera cinco capas OGG.",
+                    "FLAC evita outra compressão com perdas. Para 100+ faixas, OGG ou Opus economiza vários GB. O mod sempre exporta cinco camadas OGG.",
+                ),
+                p,
+            ));
+
+        if !working {
+            page = page.child(self.download_folder(p, cx));
+        }
+
+        if !working && let Some(preview) = self.download.preview.as_ref() {
+            page = page.child(self.render_download_preview(preview, p, cx));
+        }
+
+        if !working && let Some(outcome) = self.download.last_outcome.as_ref() {
+            page = page.child(self.render_download_outcome(outcome, p, cx));
+        }
+
+        match &self.download.phase {
+            DownloadPhase::Inspecting { cancel } => {
+                let cancel = cancel.clone();
+                page = page.child(
+                    row()
+                        .justify_between()
+                        .child(label(
+                            l.pick(
+                                "Inspecting link and track list…",
+                                "Analizando enlace y lista de pistas…",
+                                "Analisando link e lista de faixas…",
+                            ),
+                            p,
+                        ))
+                        .child(
+                            button(
+                                "cancel-inspect",
+                                l.pick("Cancel", "Cancelar", "Cancelar"),
+                                p,
+                                false,
+                            )
+                            .on_click(move |_, _, _| cancel.store(true, Ordering::Relaxed)),
+                        ),
+                );
+            }
+            DownloadPhase::Running { cancel, progress } => {
+                let cancel = cancel.clone();
+                let total = progress.total.max(1);
+                let ratio = (progress.completed as f32 / total as f32).clamp(0.0, 1.0);
+                let mut status_row = row().justify_between().child(
+                    row()
+                        .child(
+                            div()
+                                .text_size(px(13.))
+                                .font_weight(FontWeight::SEMIBOLD)
+                                .text_color(p.text_primary)
+                                .child(stage_label(progress.stage, l)),
+                        )
+                        .child(pill(
+                            format!("{} / {}", progress.completed, progress.total),
+                            p.end,
+                            p.end.opacity(0.14),
+                        )),
+                );
+                let mut counters = row();
+                if progress.reused > 0 {
+                    counters = counters.child(pill(
+                        format!(
+                            "{} {}",
+                            progress.reused,
+                            l.pick("reused", "reutilizadas", "reutilizadas")
+                        ),
+                        p.start,
+                        p.start.opacity(0.16),
+                    ));
+                }
+                if progress.failed > 0 {
+                    counters = counters.child(pill(
+                        format!(
+                            "{} {}",
+                            progress.failed,
+                            l.pick("failed", "fallidas", "falharam")
+                        ),
+                        p.warning,
+                        p.warning.opacity(0.16),
+                    ));
+                }
+                status_row = status_row.child(counters);
+
+                let current = if progress.current_title.is_empty() {
+                    l.pick("Preparing…", "Preparando…", "Preparando…")
+                        .to_owned()
+                } else {
+                    truncate_filename(&progress.current_title, 76)
+                };
+
+                page = page.child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap(px(10.))
+                        .p(px(14.))
+                        .rounded(px(14.))
+                        .bg(p.field)
+                        .child(status_row)
+                        .child(label(current, p))
+                        .child(
+                            div()
+                                .w_full()
+                                .h(px(7.))
+                                .rounded(px(99.))
+                                .bg(p.bg.opacity(0.6))
+                                .overflow_hidden()
+                                .child(
+                                    div()
+                                        .h_full()
+                                        .w(relative(ratio.max(0.03)))
+                                        .rounded(px(99.))
+                                        .bg(linear_gradient(
+                                            90.0,
+                                            linear_color_stop(p.start, 0.0),
+                                            linear_color_stop(p.end, 1.0),
+                                        )),
+                                ),
+                        )
+                        .child(
+                            row()
+                                .justify_between()
+                                .child(
+                                    div()
+                                        .text_size(px(12.))
+                                        .text_color(p.text_muted)
+                                        .child(l.pick(
+                                            "Tracks are added as they finish. Cancelling keeps completed tracks.",
+                                            "Las pistas se añaden al completarse. Cancelar conserva las ya descargadas.",
+                                            "As faixas são adicionadas ao concluir. Cancelar mantém as já baixadas.",
+                                        )),
+                                )
+                                .child(
+                                    button(
+                                        "cancel-download",
+                                        l.pick("Cancel", "Cancelar", "Cancelar"),
+                                        p,
+                                        false,
+                                    )
+                                    .on_click(move |_, _, _| cancel.store(true, Ordering::Relaxed)),
+                                ),
+                        ),
+                );
+            }
+            DownloadPhase::Idle => {
+                if let Some(preview) = self.download.preview.as_ref() {
+                    let remaining = self.remaining_album_slots();
+                    let count = preview
+                        .limit
+                        .min(preview.inspection.total_items_for_mode(preview.mode))
+                        .min(remaining);
+                    if count == 0 {
+                        page = page.child(
+                            div()
+                                .text_size(px(13.))
+                                .text_color(p.warning)
+                                .child(l.pick(
+                                    "Album already has 999 tracks. Remove some before adding more.",
+                                    "El álbum ya tiene 999 pistas. Quita algunas antes de añadir más.",
+                                    "O álbum já tem 999 faixas. Remova algumas antes de adicionar mais.",
+                                )),
+                        );
+                    } else {
+                        let cta = if preview.cached_count >= count {
+                            if count == 1 {
+                                l.pick("Add from disk", "Añadir desde disco", "Adicionar do disco")
+                                    .to_owned()
+                            } else {
+                                format!(
+                                    "{} ({count})",
+                                    l.pick(
+                                        "Add from disk",
+                                        "Añadir desde disco",
+                                        "Adicionar do disco"
+                                    )
+                                )
+                            }
+                        } else if preview.cached_count > 0 {
+                            format!(
+                                "{} ({count})",
+                                l.pick("Resume & add", "Reanudar y añadir", "Retomar e adicionar")
+                            )
+                        } else if count == 1 {
+                            l.pick(
+                                "Download and add",
+                                "Descargar y añadir",
+                                "Baixar e adicionar",
+                            )
+                            .to_owned()
+                        } else {
+                            format!(
+                                "{} ({count})",
+                                l.pick(
+                                    "Download and add",
+                                    "Descargar y añadir",
+                                    "Baixar e adicionar"
+                                )
+                            )
+                        };
+                        page =
+                            page.child(row().child(
+                                button("fetch", cta, p, true).on_click(
+                                    cx.listener(|this, _, _, cx| this.begin_download(cx)),
+                                ),
+                            ));
+                    }
+                } else {
+                    page = page.child(label(
+                        l.pick(
+                            "Click Inspect to detect single tracks, playlists (100+ songs), YouTube Mixes, or chaptered mixes before downloading.",
+                            "Pulsa Analizar para detectar pistas, playlists (100+ canciones), Mixes de YouTube o mixes con capítulos antes de descargar.",
+                            "Clique em Analisar para detectar faixas, playlists (100+ músicas), Mixes do YouTube ou mixes com capítulos antes de baixar.",
+                        ),
+                        p,
+                    ));
+                }
+            }
+        }
+
+        page
     }
 
     fn visibility_page(&self, p: Palette, cx: &mut Context<Self>) -> Div {
         let l = self.settings.language;
-        div().flex().flex_col().gap(px(20.))
-            .child(heading(l.pick("Who can see this pack?","¿Quién podrá ver el pack?","Quem poderá ver o pacote?")))
-            .child(label(l.pick("This sets visibility in workshop.txt. Studio only creates a local draft. Publish it separately in Project Zomboid.","Esto define la visibilidad en workshop.txt. Studio solo genera un borrador local. La publicación se hace desde Project Zomboid.","Isso define a visibilidade em workshop.txt. O Studio só cria um rascunho local. Publique pelo Project Zomboid."),p))
-            .child(label(self.album.output.join(format!("RMAlbum{}", self.id_input.read(cx).value())).display().to_string(),p))
-            .child(row().justify_between().child(self.back(p,cx))
-                .child(row().children([Visibility::Private,Visibility::Public].into_iter().map(|v| {
-                    let private = matches!(v,Visibility::Private);
-                    let text = if private {l.pick("Generate private","Generar privado","Gerar privado")} else {l.pick("Generate public","Generar público","Gerar público")};
-                    button(text,text,p,private).on_click(cx.listener(move |this,_,_,cx| {
-                        this.album.visibility = v;
-                        this.navigate(Page::Editor,cx);
-                        this.start_export(cx);
-                    }))
-                }))))
+        div()
+            .flex()
+            .flex_col()
+            .gap(px(20.))
+            .child(heading(l.pick(
+                "Who can see this pack?",
+                "¿Quién podrá ver el pack?",
+                "Quem poderá ver o pacote?",
+            )))
+            .child(label(
+                l.pick(
+                    "This sets visibility in workshop.txt. Studio only creates a local draft. Publish it separately in Project Zomboid.",
+                    "Esto define la visibilidad en workshop.txt. Studio solo genera un borrador local. La publicación se hace desde Project Zomboid.",
+                    "Isso define a visibilidade em workshop.txt. O Studio só cria um rascunho local. Publique pelo Project Zomboid.",
+                ),
+                p,
+            ))
+            .child(label(
+                self.album
+                    .output
+                    .join(format!("RMAlbum{}", self.id_input.read(cx).value()))
+                    .display()
+                    .to_string(),
+                p,
+            ))
+            .child(
+                row()
+                    .justify_between()
+                    .child(self.back(p, cx))
+                    .child(row().children(
+                        [Visibility::Private, Visibility::Public]
+                            .into_iter()
+                            .map(|v| {
+                                let private = matches!(v, Visibility::Private);
+                                let text = if private {
+                                    l.pick("Generate private", "Generar privado", "Gerar privado")
+                                } else {
+                                    l.pick("Generate public", "Generar público", "Gerar público")
+                                };
+                                button(text, text, p, private).on_click(cx.listener(
+                                    move |this, _, _, cx| {
+                                        this.album.visibility = v;
+                                        this.navigate(Page::Editor, cx);
+                                        this.start_export(cx);
+                                    },
+                                ))
+                            }),
+                    )),
+            )
     }
 
     pub fn render_panel(&self, p: Palette, cx: &mut Context<Self>) -> Div {
@@ -468,7 +1692,7 @@ impl StudioView {
             (l.pick("Local tracks","Pistas locales","Faixas locais"),
              l.pick("Use Add Tracks or drop audio into the list. Filter by title and use Play to listen in your default player.","Usa Añadir o arrastra el audio a la lista. Filtra por título y pulsa Oír para escuchar en el reproductor predeterminado.","Use Adicionar ou arraste o áudio para a lista. Filtre pelo título e clique em Ouvir para abrir o reprodutor padrão.")),
             (l.pick("Download","Descargar","Baixar"),
-             l.pick("Paste one authorized link in Download. Pick a format and folder. Studio saves the file there and adds it to the album.","En Descargar, pega un enlace autorizado. Elige formato y carpeta. Studio guarda allí el archivo y lo añade al álbum.","Em Baixar, cole um link autorizado. Escolha o formato e a pasta. O Studio salva o arquivo e o adiciona ao álbum.")),
+             l.pick("Paste an authorized track, playlist (100+ songs), YouTube Mix or chaptered mix in Download. Click Inspect to choose limit or chapter split. Completed tracks are saved per subfolder and resume without duplicates.","En Descargar, pega una pista, playlist (100+ temas), Mix de YouTube o mix con capítulos autorizado. Pulsa Analizar para elegir límite o división por capítulos. Se guardan en subcarpeta y se pueden reanudar sin duplicados.","Em Baixar, cole uma faixa, playlist (100+ músicas), Mix do YouTube ou mix com capítulos autorizado. Clique em Analisar para definir o limite ou dividir por capítulos. Os arquivos ficam em subpasta e podem ser retomados sem duplicatas.")),
             (l.pick("Track order","Orden de pistas","Ordem das faixas"),
              l.pick("Click a title to rename it. Move tracks up or down before exporting. Each position becomes a permanent CD number.","Pulsa un título para editarlo. Usa Subir y Bajar antes de generar el pack. Cada posición se convierte en el número permanente de un CD.","Clique no título para editar. Use Subir e Descer antes de gerar o pacote. Cada posição vira o número permanente de um CD.")),
             (l.pick("Sound profile","Perfil de sonido","Perfil de áudio"),

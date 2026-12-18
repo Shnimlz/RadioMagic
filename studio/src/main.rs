@@ -18,13 +18,13 @@ use gpui::{
     prelude::*, px, relative, rgb, size, uniform_list,
 };
 use input::{TextInput, bind_input_keys};
-use panels::Page;
+use panels::{DownloadState, Page};
 use settings::Settings;
 use std::{
     borrow::Cow,
     fs,
     path::{Path, PathBuf},
-    sync::{Arc, atomic::AtomicBool, mpsc},
+    sync::{Arc, mpsc},
     time::Duration,
 };
 use theme::{Palette, ThemeId, mix_hsla};
@@ -48,7 +48,8 @@ struct StudioView {
     page: Page,
     url_input: Entity<TextInput>,
     format: download::Format,
-    cancel: Option<Arc<AtomicBool>>,
+    download: DownloadState,
+    tool_cache: Arc<download::ToolCache>,
     panel_error: Option<String>,
     status_msg: String,
     status_is_error: bool,
@@ -149,11 +150,28 @@ impl StudioView {
         let en_input = cx.new(|cx| TextInput::new(cx, l.english_hint(), album.en.clone(), p));
         let es_input = cx.new(|cx| TextInput::new(cx, l.spanish_hint(), album.es.clone(), p));
         let search_input = cx.new(|cx| TextInput::new(cx, l.filter(), "", p).compact(true));
+        let url_input = cx.new(|cx| TextInput::new(cx, "https://…", "", p));
 
         // Re-render parent whenever any input changes so live validation & filter stay instant
         for ent in [&title_input, &id_input, &en_input, &es_input, &search_input] {
             cx.observe(ent, |_, _, cx| cx.notify()).detach();
         }
+        cx.observe(&url_input, |this, inp, cx| {
+            let current = inp.read(cx).value().trim();
+            if !this.download.is_busy()
+                && this
+                    .download
+                    .preview
+                    .as_ref()
+                    .is_some_and(|p| p.inspection.raw_url.trim() != current)
+            {
+                this.download.preview = None;
+                this.download.last_outcome = None;
+                this.panel_error = None;
+            }
+            cx.notify();
+        })
+        .detach();
 
         Self {
             album,
@@ -170,9 +188,10 @@ impl StudioView {
             settings,
             locations,
             page,
-            url_input: cx.new(|cx| TextInput::new(cx, "https://…", "", p)),
+            url_input,
             format: download::Format::default(),
-            cancel: None,
+            download: DownloadState::default(),
+            tool_cache: Arc::new(download::ToolCache::new()),
             panel_error: None,
             status_msg: l
                 .pick("Ready to edit", "Listo para editar", "Pronto para editar")
@@ -193,7 +212,7 @@ impl StudioView {
         F: FnOnce() -> T + Send + 'static,
         OnDone: FnOnce(&mut Self, T, &mut Context<Self>) + 'static,
     {
-        if self.dialog_open || self.exporting {
+        if self.dialog_open || self.exporting || self.download.is_busy() {
             return;
         }
         self.dialog_open = true;
@@ -219,19 +238,6 @@ impl StudioView {
                     Err(mpsc::TryRecvError::Disconnected) => {
                         let _ = this.update(cx, |studio, cx| {
                             studio.dialog_open = false;
-                            if studio.cancel.take().is_some() {
-                                studio.panel_error = Some(
-                                    studio
-                                        .settings
-                                        .language
-                                        .pick(
-                                            "Download interrupted",
-                                            "Descarga interrumpida",
-                                            "Download interrompido",
-                                        )
-                                        .into(),
-                                );
-                            }
                             cx.notify();
                         });
                         break;
@@ -476,8 +482,18 @@ impl StudioView {
         );
     }
 
+    pub(crate) fn add_downloaded_track(&mut self, path: PathBuf, title: String) -> bool {
+        if self.album.tracks.len() >= download::MAX_ALBUM_TRACKS
+            || self.album.tracks.iter().any(|(p, _)| p == &path)
+        {
+            return false;
+        }
+        self.album.tracks.push((path, title));
+        true
+    }
+
     fn start_export(&mut self, cx: &mut Context<Self>) {
-        if self.exporting || self.dialog_open {
+        if self.exporting || self.dialog_open || self.download.is_busy() {
             return;
         }
         self.commit_track_edit(cx);
@@ -1769,7 +1785,7 @@ impl Render for StudioView {
             .font_family("Space Grotesk")
             .text_color(p.text_primary)
             .on_drop(cx.listener(|this, paths: &ExternalPaths, _window, cx| {
-                if !this.exporting && !this.dialog_open {
+                if !this.exporting && !this.dialog_open && !this.download.is_busy() {
                     this.add_paths(paths.paths().to_vec(), cx);
                 }
             }))

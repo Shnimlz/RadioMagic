@@ -7,7 +7,7 @@
 Open `RadioMagicStudio.exe` on Windows or make `RadioMagicStudio.AppImage` executable on Linux. Without FUSE, run `./RadioMagicStudio.AppImage --appimage-extract-and-run`. FFmpeg, yt-dlp and Deno are included.
 
 1. Studio opens in English. Choose another language on the welcome screen or in **Settings**, where you can also change the theme and replay the guide.
-2. Drop in a cover and audio files, or use **Download** for one authorized link at a time. FLAC avoids an extra lossy encode. Keep your source files when saving a JSON project.
+2. Drop in a cover and audio files, or use **Download** to inspect and import single tracks, full playlists (100+ songs), YouTube Mixes, or chaptered mixes. Playlists and split mixes save into their own subfolder and resume without duplicates if interrupted. FLAC avoids an extra lossy encode (OGG or Opus saves disk space on large batches). Keep your source files when saving a JSON project.
 3. Enter an album title, a permanent ID and descriptions in English and Spanish. Track order determines CD numbers. Keep them stable when updating.
 4. Check the Workshop folder, then choose **Generate pack** and select private or public. Studio creates a local draft. Publish through Project Zomboid.
 
@@ -24,8 +24,8 @@ Studio guarda las preferencias independientemente de los proyectos en `%APPDATA%
 ## Crear un álbum
 
 1. Arrastra la portada JPG/PNG y el audio local, o usa los botones del editor. Pulsa el título de una pista para editarlo. **Oír** abre el reproductor predeterminado.
-2. Para importar desde internet, pulsa **Descargar** y pega un enlace HTTP o HTTPS de YouTube u otra fuente compatible con yt-dlp. Elige el formato y la carpeta. **Descargar y añadir** incorpora una pista por enlace, con el título de la fuente. Al cancelar no se añade la pista. Usa solo material autorizado. La disponibilidad depende de la fuente y Studio no importa sesiones del navegador.
-3. **FLAC** es la opción recomendada como archivo de trabajo. Evita añadir otra pérdida de calidad antes del procesado, aunque ocupa más espacio y no recupera detalles perdidos en origen. También puedes elegir OGG Vorbis, MP3, WAV, M4A (AAC) u Opus. Las descargas quedan en la carpeta indicada, incluso si quitas una pista del álbum.
+2. Para importar desde internet, pulsa **Descargar**, pega un enlace HTTP o HTTPS (canción, playlist de 100+ temas, Mix de YouTube o mix largo con capítulos) y pulsa **Analizar**. Elige formato, carpeta y límite (o división por capítulos). Las playlists y mixes se guardan en su propia subcarpeta con deduplicación por ID para poder reanudar sin duplicados si cancelas o YouTube limita peticiones. Las pistas se añaden al álbum conforme terminan. Usa solo material autorizado. La disponibilidad depende de la fuente y Studio no importa sesiones del navegador.
+3. **FLAC** es la opción recomendada como archivo de trabajo porque evita añadir otra pérdida de calidad antes del procesado, aunque ocupa más espacio (para lotes de 100+ pistas, OGG u Opus ahorra varios GB). También puedes elegir WAV, MP3 o M4A (AAC). Las descargas quedan en la carpeta indicada, incluso si quitas una pista del álbum.
 4. Completa el título, ID y ambas descripciones. Usa un ID único de 2 a 24 caracteres alfanuméricos ASCII que empiece por letra. Al actualizar conserva el ID y los números de CD. Guarda el proyecto JSON fuera del mod. Contiene rutas y títulos, sin copias de los archivos.
 5. Cada pista genera cinco capas OGG Vorbis para el mod. **Optimizado** reduce la frecuencia de Tape y Stereo a 24 y 32 kHz. **Clásico** conserva las capas musicales a 48 kHz. Ambos usan Radio y Far a 16 kHz mono.
 6. Comprueba la carpeta y pulsa **Generar pack**. Elige **Generar privado** o **Generar público**. Ambas opciones crean un borrador local `RMAlbum<ID>` con la visibilidad correspondiente en `workshop.txt`. Studio no sube archivos a Steam. Para publicar usa Project Zomboid. Activa RadioMagic antes del álbum.
