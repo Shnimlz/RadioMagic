@@ -6,6 +6,8 @@
 
 ## English
 
+**License.** The [Community License](LICENSE) covers the mod and project artwork on this branch. Personal play, noncommercial community servers and independent packs are welcome. Link to the official item in collections. Reuploads, bundled copies and commercial use of the mod require written permission. [v0.1.0](https://github.com/Shnimlz/RadioMagic/tree/v0.1.0) retains its original MIT terms.
+
 Use the release ZIP for installation. The source tree omits generated song audio.
 
 Tune a car radio to **99.4 MHz** and take a walk around it. Open a door, move behind a wall or listen from a second car. Radio Magic follows the sound from the radio to your character. Luna introduces songs in English or Spanish, with greetings that follow the in-game clock.
@@ -41,11 +43,13 @@ With an empty catalog, 99.4 FM displays **No music · Enable a pack**. The stand
 
 ### For creators
 
-Build a standalone album from the [bilingual Album Kit guide](ALBUMS.md). The kit generates one CD per song, audio layers, track durations, localized item names and a private English Workshop draft. Distribute only tracks and artwork you have permission to share. The MIT license covers the code. The five bundled tracks are [DURU-AI music under CC0 1.0](https://github.com/uncle-sheepsky/duru-ai-cc0-bgm). Game assets, third-party music, libraries and voices have their own terms.
+Build a standalone album from the [bilingual Album Kit guide](ALBUMS.md). The kit generates one CD per song, audio layers, track durations, localized item names and a private English Workshop draft. Distribute only tracks and artwork you have permission to share. The [Album Kit and tools](LICENSE-MIT) remain under MIT. The five bundled tracks are [DURU-AI music under CC0 1.0](https://github.com/uncle-sheepsky/duru-ai-cc0-bgm). Game assets, third-party music, libraries and voices have their own terms.
 
 Source builds require Node.js 22+, Bash, FFmpeg with libvorbis, stable Rust and a local `../axAudio` checkout exposing `src/lib.rs` with the DSP module. Revision `393284c` alone lacks that library. Use the prebuilt Album Kit to create packs without Rust. Players only need the installed mods. See [build commands](#crear-un-catálogo) and [test commands](#pruebas).
 
 ## Español
+
+**Licencia.** La [licencia comunitaria](LICENSE) cubre el mod y el arte del proyecto en esta rama. Permite jugar, usar servidores comunitarios sin fines comerciales y crear packs independientes. En colecciones enlaza al mod oficial. Para resubirlo, incluir una copia en un paquete o explotarlo comercialmente necesitas permiso por escrito. La [v0.1.0](https://github.com/Shnimlz/RadioMagic/tree/v0.1.0) conserva sus condiciones MIT originales.
 
 Instala el ZIP de la versión publicada. El árbol de código omite el audio generado de las canciones. Para añadir música usa la [guía del Album Kit](ALBUMS.md#español).
 
@@ -157,4 +161,4 @@ El directorio target se borra con cargo clean. Guarda los originales fuera de é
 
 La simulación usa Lua 5.4 o posterior y los scripts de PZ instalados. Kahlua comprueba sintaxis. En partida comprueba inserción, reproducción, salida del vehículo, regreso y expulsión. Comprueba también que el CD siga dentro al guardar y cargar.
 
-El código usa la licencia MIT. Las cinco demos son de [DURU-AI bajo CC0 1.0](https://github.com/uncle-sheepsky/duru-ai-cc0-bgm). axAudio y los recursos del juego conservan sus propias condiciones.
+El [Album Kit y las herramientas](LICENSE-MIT) conservan la licencia MIT. Las cinco demos son de [DURU-AI bajo CC0 1.0](https://github.com/uncle-sheepsky/duru-ai-cc0-bgm). axAudio y los recursos del juego conservan sus propias condiciones.
