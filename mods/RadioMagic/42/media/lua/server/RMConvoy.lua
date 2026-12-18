@@ -18,9 +18,9 @@ local function audible(player, car, radius)
 end
 
 -- Only check the audience that received this track. Late arrivals join the next one.
-local function hasAudience(entry, now)
+local function hasAudience(entry, now, volume)
     local car = entry.car
-    local radius = RMAcoustics.reach(car:getPartById("Radio"):getDeviceData():getDeviceVolume())
+    local radius = RMAcoustics.reach(volume)
     for i=#entry.listeners,1,-1 do
         local p = entry.listeners[i]
         if getPlayerByOnlineID(p:getOnlineID()) ~= p then
@@ -82,17 +82,21 @@ local function valid(entry)
     if not part or part:getInventoryItem() ~= entry.unit then return false end
     local data = part:getDeviceData()
     if not data or not data:getIsTurnedOn() or data:hasMedia() then return false end
-    if entry.msg.fm then return data:getChannel() == RMAcoustics.fmChannel end
-    return p:getInventory():getFirstTypeRecurse("Base.RMTape_" .. entry.msg.track) ~= nil
+    if entry.msg.fm then
+        if data:getChannel() ~= RMAcoustics.fmChannel then return false end
+    elseif not p:getInventory():getFirstTypeRecurse("Base.RMTape_" .. entry.msg.track) then
+        return false
+    end
+    return data
 end
 
-local function pulse(entry, now)
+local function pulse(entry, now, volume)
     if not RMAcoustics.serverNoise() then return end
     local id = entry.msg.vehicle
     if lastPulse[id] and now < lastPulse[id] then return end
     lastPulse[id] = now+4000
-    local radio = entry.car:getPartById("Radio"):getDeviceData()
-    RMAcoustics.noise(entry.car, radio:getDeviceVolume(), RMAcoustics.seal(entry.car), 60)
+    if volume <= 0 then return end
+    RMAcoustics.noise(entry.car, volume, RMAcoustics.seal(entry.car), 60)
 end
 
 local clips = {}
@@ -130,14 +134,16 @@ local function start(p, id, track, token, now, fm, clip, previous, fadeMs)
     if not known then return false end
     local entry = {car=car, unit=unit, player=p, last=now, listeners={}, away={},
         msg={vehicle=id, track=track, fm=fm, clip=clip, owner=p:getOnlineID(), token=token}}
-    if not valid(entry) then return false end
+    local data = valid(entry)
+    if not data then return false end
     entry.fadeUntil = now
     if old then
         entry.msg.previous, entry.msg.fadeMs = previous, fadeMs
         entry.msg.previousOwner = old.msg.owner
         entry.fadeUntil = now + fadeMs
     end
-    local radius = RMAcoustics.reach(part:getDeviceData():getDeviceVolume())
+    local volume = data:getDeviceVolume()
+    local radius = RMAcoustics.reach(volume)
     local players = getOnlinePlayers()
     for i=0,players:size()-1 do
         local other = players:get(i)
@@ -149,7 +155,7 @@ local function start(p, id, track, token, now, fm, clip, previous, fadeMs)
     active[id] = entry
     announce(entry, "start")
     if old then announce(old, "stop") end
-    pulse(entry, now)
+    pulse(entry, now, volume)
     return true
 end
 
@@ -190,13 +196,15 @@ Events.OnTick.Add(function()
     end
     for id,at in pairs(lastPulse) do if now >= at then lastPulse[id] = nil end end
     for id,entry in pairs(active) do
-        if now-entry.last > 12000 or not valid(entry) then
+        local data = now-entry.last <= 12000 and valid(entry)
+        local volume = data and data:getDeviceVolume()
+        if not data then
             finish(id)
-        elseif not hasAudience(entry, now) then
+        elseif not hasAudience(entry, now, volume) then
             sendServerCommand(entry.player, "RadioMagic", "idle", entry.msg)
             finish(id)
         else
-            pulse(entry, now)
+            pulse(entry, now, volume)
         end
     end
 end)

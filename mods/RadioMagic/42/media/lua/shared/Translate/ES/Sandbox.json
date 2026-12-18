@@ -1,5 +1,7 @@
 {
   "Sandbox_RadioMagic": "Radio Magic",
   "Sandbox_RadioMagic_ZombieAttraction": "La música atrae zombis",
-  "Sandbox_RadioMagic_ZombieAttraction_tooltip": "Controla el ruido adicional de los CD. En multijugador decide el servidor. No modifica los sonidos del juego base."
+  "Sandbox_RadioMagic_ZombieAttraction_tooltip": "Controla el ruido adicional de los CD. En multijugador decide el servidor. No modifica los sonidos del juego base.",
+  "Sandbox_RadioMagic_LowCPU": "Audio ligero",
+  "Sandbox_RadioMagic_LowCPU_tooltip": "Una capa por fuente, sin fundidos FM ni cambios de filtro durante la pista. Conserva volumen, distancia y aislamiento."
 }

@@ -7,3 +7,11 @@ option RadioMagic.ZombieAttraction
     page = RadioMagic,
     translation = RadioMagic_ZombieAttraction,
 }
+
+option RadioMagic.LowCPU
+{
+    type = boolean,
+    default = true,
+    page = RadioMagic,
+    translation = RadioMagic_LowCPU,
+}

@@ -1,5 +1,7 @@
 {
   "Sandbox_RadioMagic": "Radio Magic",
   "Sandbox_RadioMagic_ZombieAttraction": "Music attracts zombies",
-  "Sandbox_RadioMagic_ZombieAttraction_tooltip": "Controls extra noise from CDs. In multiplayer the server decides. Native game sounds are unaffected."
+  "Sandbox_RadioMagic_ZombieAttraction_tooltip": "Controls extra noise from CDs. In multiplayer the server decides. Native game sounds are unaffected.",
+  "Sandbox_RadioMagic_LowCPU": "Low CPU audio",
+  "Sandbox_RadioMagic_LowCPU_tooltip": "One layer per source. Disables FM crossfades and mid-track filter changes. Keeps volume, distance and isolation."
 }

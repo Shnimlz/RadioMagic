@@ -284,8 +284,9 @@ local function play(d, remote, station, outgoing, fadeMs)
     if clip and mode.suffix ~= "Clean" then clip = clip .. "_" .. mode.suffix end
     local sound = clip or ("RM_" .. track .. "_" .. mode.suffix)
     -- Keep one FM channel alive across changes between 2D and 3D.
-    local single = station and RadioMagicFM.singleLayer == true
-    if single and d.car and mode.cabin and RM.seal(d.car) >= 0.5 then
+    local lowCPU = not (SandboxVars and SandboxVars.RadioMagic and SandboxVars.RadioMagic.LowCPU == false)
+    local single = lowCPU or (station and RadioMagicFM.singleLayer == true)
+    if single and d.car and d.player:getVehicle() == d.car and mode.cabin and RM.seal(d.car) >= 0.5 then
         sound = sound .. "Cabin"
     end
     -- playSound would also broadcast each layer as an independent world
@@ -323,7 +324,8 @@ local function play(d, remote, station, outgoing, fadeMs)
     end
     s.outgoing, s.fadeMs = outgoing, fadeMs
     if outgoing then s.lastNoise = outgoing.lastNoise end
-    if station and not clip and RadioMagicDurations then
+    -- No overlap in low CPU mode. Natural endings still advance FM.
+    if station and not lowCPU and not clip and RadioMagicDurations then
         s.duration = RadioMagicDurations[track]
     end
     sessions[d.item] = s

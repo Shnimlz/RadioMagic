@@ -20,7 +20,7 @@ Tune a car radio to **99.4 MHz** and take a walk around it. Open a door, move be
 
 ### What you will hear
 
-- Each radio follows its own playlist. Luna alternates two greetings for each period, starting at 06:00, 12:00, 15:00 and 20:00. She waits for the song to end. Consecutive songs with duration metadata crossfade for up to four seconds. The transition follows elapsed time and does not match beats.
+- Each radio follows its own playlist. Luna alternates two greetings for each period, starting at 06:00, 12:00, 15:00 and 20:00. She waits for the song to end. With Low CPU audio off, consecutive songs with duration metadata crossfade for up to four seconds. The transition follows elapsed time and does not match beats.
 - **By vehicle** assigns approximate equipment profiles to 152 base-game script names. Supported KI5 vehicles use the year prefix when registered by [that DAMN Library](https://steamcommunity.com/workshop/filedetails/?id=3171167894). Unknown vehicles default to Radio Mode. Choose Radio Mode, Warm Tape, Stereo or Original in Mod Options. Changes apply to the next track.
 - For a manual override, add `RadioMagicOverrides["Base.MyCar"] = "Stereo"` to `RadioMagicAnalog/42/media/lua/client/RMCustom.lua`. Valid values are `Radio`, `Tape`, `Stereo` and `Clean`. Keep a copy when updating.
 - Windows, doors, walls, distance and both vehicle cabins affect the mix. Sound obstruction is approximate. The **Music attracts zombies** option controls extra alerts from this mod. Engine, horn and native radio noise remain under game control.
@@ -83,7 +83,7 @@ En debug busca Radio Magic CD en Lista de objetos. Base.RMDeck es el portátil. 
 
 ## Radio Magic 99.4 FM
 
-En FM, crossfadeMs=4000 en RMPlayer.lua mezcla los últimos cuatro segundos de un tema con el inicio del siguiente. Usa 0 para desactivarlo. Las locuciones y los álbumes sin duraciones conservan la pausa. El kit genera las duraciones al empaquetar. El cruce usa tiempo real estimado y puede acortarse si FMOD tarda en cargar.
+Con Audio ligero desactivado, crossfadeMs=4000 en RMPlayer.lua mezcla los últimos cuatro segundos de un tema con el inicio del siguiente. Usa 0 para desactivarlo. Las locuciones y los álbumes sin duraciones conservan la pausa. El kit genera las duraciones al empaquetar. El cruce usa tiempo real estimado y puede acortarse si FMOD tarda en cargar.
 
 Sintoniza 99.4 MHz en el auto o abre el panel de una radio colocada o de inventario. Al bajar del auto la pista sigue en 3D mientras el vehículo esté cargado. La siguiente empieza dentro del alcance audible. Luna alterna dos saludos por franja según la hora de la partida. Mañana de 06 a 12, mediodía de 12 a 15, tarde de 15 a 20 y noche de 20 a 06. El cambio espera al final del tema. Al volver a sintonizar se pasa al tema siguiente. Cada aparato guarda la posición y los saludos escuchados. El CD tiene prioridad.
 
@@ -162,3 +162,39 @@ El directorio target se borra con cargo clean. Guarda los originales fuera de é
 La simulación usa Lua 5.4 o posterior y los scripts de PZ instalados. Kahlua comprueba sintaxis. En partida comprueba inserción, reproducción, salida del vehículo, regreso y expulsión. Comprueba también que el CD siga dentro al guardar y cargar.
 
 El [Album Kit y las herramientas](LICENSE-MIT) conservan la licencia MIT. Las cinco demos son de [DURU-AI bajo CC0 1.0](https://github.com/uncle-sheepsky/duru-ai-cc0-bgm). axAudio y los recursos del juego conservan sus propias condiciones.
+
+## Low CPU audio / Audio ligero
+
+**Enabled by default.** One layer per source keeps distance and isolation
+while fixing the filter at track start and disabling FM crossfades. Disable
+**Sandbox → Radio Magic → Low CPU audio** for full mixing. Zombie attraction
+is independent. Existing explicit values take precedence.
+
+**Activo por defecto.** Cada fuente usa una capa. Se conservan la distancia
+y el aislamiento. El filtro se elige al inicio de la pista y se desactivan
+los fundidos de FM. Para recuperar la mezcla completa desmarca **Sandbox →
+Radio Magic → Audio ligero**. La atracción de zombis se configura por separado.
+
+### Dedicated server / Servidor dedicado
+
+Stop the server and back up the active profile's `<name>_SandboxVars.lua`.
+On GPORTAL use FTP and look for `world_SandboxVars.lua`. Inside `SandboxVars`,
+edit only `LowCPU` in the existing `RadioMagic` table. If absent, add the
+following section before the final brace, with a comma after the previous
+entry. Save and restart. Use matching mod versions on all clients.
+
+Detén el servidor y respalda el archivo `<nombre>_SandboxVars.lua` del perfil
+activo. En [GPORTAL](https://www.g-portal.com/wiki/en/how-do-i-activate-the-in-game-map-on-my-project-zomboid-server/)
+usa FTP y busca `world_SandboxVars.lua`. Dentro de `SandboxVars`, si ya existe
+`RadioMagic`, cambia solo `LowCPU`. Si falta la sección, añade este bloque antes
+de la última llave y comprueba que la entrada anterior termine en coma.
+
+```lua
+RadioMagic = {
+    LowCPU = true,
+},
+```
+
+`true` = lightweight / ligero. `false` = full mix / mezcla completa.
+Guarda, reinicia y comprueba que todos usen la misma versión. Un valor
+explícito previo se conserva. No hay mediciones de CPU con usuarios reales.

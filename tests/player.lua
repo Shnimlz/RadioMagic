@@ -3,6 +3,7 @@ local hooks = {}
 local clock, online = 0, false
 function getTimestampMs() return clock end
 function isClient() return online end
+SandboxVars={RadioMagic={LowCPU=false}} -- exercise full DSP first
 function getText(k) if k=="UI_RadioMagic_Language" then return arg[2] or "EN" end return k end
 Events = setmetatable({}, {__index=function(_, event)
     return {Add=function(callback) hooks[event]=callback end}
@@ -549,7 +550,10 @@ assert(RM.eject(mp) and bag:contains(held))
 assert(messages[#messages].cmd=="stop")
 SandboxVars.RadioMagic.Preset=99
 assert(RM.mode(mp).suffix=="Radio")
+SandboxVars.RadioMagic.LowCPU=nil
 assert(RM.insert(mp,held) and RM.play(mp))
+assert(not RM.session(mp).far and not RM.session(mp).cabin)
+SandboxVars.RadioMagic.LowCPU=false
 bag:Remove(held)
 hooks.OnPlayerUpdate(player)
 assert(not RM.session(mp) and not mp.data.rmCD)
@@ -579,6 +583,13 @@ assert(e[received.near].name=="FM_Noon1"..voice.."_Radio")
 hooks.OnServerCommand("RadioMagic","stop",fmRemote)
 local listenerX=player.x
 player.x=car.x+2
+SandboxVars.RadioMagic.LowCPU=true
+hooks.OnServerCommand("RadioMagic","start",fmRemote)
+local lite=RM.session(mp)
+assert(lite and lite.remote and not lite.far and not lite.cabin and not lite.duration)
+hooks.OnServerCommand("RadioMagic","stop",fmRemote)
+SandboxVars.RadioMagic.LowCPU=false
+print("OK low CPU CD and remote FM")
 local a={vehicle=77,owner=5,token=601,track=RadioMagicTracks[1],fm=true}
 local b={vehicle=77,owner=5,token=602,track=RadioMagicTracks[2],fm=true,previous=601,fadeMs=4000}
 hooks.OnServerCommand("RadioMagic","start",a)
@@ -606,6 +617,20 @@ tick(120)
 player.x=listenerX
 assert(not RM.session(mp))
 player.car=car
+SandboxVars.RadioMagic.LowCPU=true
+part.radio.channel=99400
+tick(1200)
+for j=1,3 do
+    local one=RM.session(mp)
+    assert(one and one.station and not one.far and not one.cabin and not one.outgoing and not one.duration)
+    e:stopSound(one.near)
+    tick(150)
+    tick(1100)
+end
+part.radio.channel=89400
+tick(150)
+SandboxVars.RadioMagic.LowCPU=false
+print("OK low CPU automatic FM progression")
 local remote={owner=5,token=100,vehicle=77,track=RadioMagicTracks[1]}
 local count=#noises
 player.car=other
