@@ -1,6 +1,6 @@
 use crate::{
     StudioView,
-    album::Visibility,
+    album::{self, ExistingPack, PackKind, UpgradeReport, Visibility},
     card_shadow,
     download::{
         self, DownloadEvent, DownloadMode, DownloadOutcome, DownloadRequest, Format, Inspection,
@@ -17,6 +17,7 @@ use gpui::{
     prelude::*, px, relative,
 };
 use std::{
+    path::Path,
     sync::{
         Arc,
         atomic::{AtomicBool, Ordering},
@@ -32,6 +33,35 @@ pub enum Page {
     Settings,
     Download,
     Visibility,
+    Upgrade,
+}
+
+#[derive(Default)]
+pub enum UpgradePhase {
+    #[default]
+    Idle,
+    Inspecting,
+    Running {
+        done: usize,
+        total: usize,
+        current: String,
+    },
+}
+
+#[derive(Default)]
+pub struct UpgradeState {
+    pub path: Option<std::path::PathBuf>,
+    pub pack: Option<ExistingPack>,
+    pub target_visibility: Option<Visibility>,
+    pub phase: UpgradePhase,
+    pub report: Option<UpgradeReport>,
+}
+
+impl UpgradeState {
+    #[must_use]
+    pub fn is_busy(&self) -> bool {
+        !matches!(self.phase, UpgradePhase::Idle)
+    }
 }
 
 pub struct DownloadPreview {
@@ -168,7 +198,7 @@ fn stage_label(stage: ProgressStage, l: Language) -> &'static str {
 
 impl StudioView {
     pub fn navigate(&mut self, page: Page, cx: &mut Context<Self>) {
-        if self.exporting || self.dialog_open || self.download.is_busy() {
+        if self.exporting || self.dialog_open || self.download.is_busy() || self.upgrade.is_busy() {
             return;
         }
         self.commit_track_edit(cx);
@@ -176,6 +206,11 @@ impl StudioView {
         self.page = page;
         if page == Page::Download {
             self.refresh_download_preview();
+        } else if page == Page::Visibility {
+            self.sync_album_from_inputs(cx);
+            let dest = self.album.output.join(format!("RMAlbum{}", self.album.id));
+            self.existing_summary = album::read_workshop_summary(&dest);
+            self.keep_workshop_text = self.existing_summary.is_some();
         }
         cx.notify();
     }
@@ -1339,9 +1374,9 @@ impl StudioView {
             })))
             .child(label(
                 l.pick(
-                    "FLAC avoids another lossy encode. For 100+ tracks, OGG or Opus saves several GB on disk. The mod always exports five OGG layers.",
-                    "FLAC evita otra compresión con pérdida. Para 100+ pistas, OGG u Opus ahorra varios GB en disco. El mod siempre genera cinco capas OGG.",
-                    "FLAC evita outra compressão com perdas. Para 100+ faixas, OGG ou Opus economiza vários GB. O mod sempre exporta cinco camadas OGG.",
+                    "FLAC avoids another lossy encode. For 100+ tracks, OGG or Opus saves several GB on disk. The mod always exports six OGG layers.",
+                    "FLAC evita otra compresión con pérdida. Para 100+ pistas, OGG u Opus ahorra varios GB en disco. El mod siempre genera seis capas OGG.",
+                    "FLAC evita outra compressão com perdas. Para 100+ faixas, OGG ou Opus economiza vários GB. O mod sempre exporta seis camadas OGG.",
                 ),
                 p,
             ));
@@ -1566,57 +1601,743 @@ impl StudioView {
         page
     }
 
-    fn visibility_page(&self, p: Palette, cx: &mut Context<Self>) -> Div {
+    fn pick_upgrade_pack(&mut self, cx: &mut Context<Self>) {
+        let initial = self
+            .upgrade
+            .path
+            .as_ref()
+            .and_then(|p| p.parent().map(Path::to_owned))
+            .or_else(|| self.locations.workshop.clone());
+        self.run_dialog(
+            cx,
+            move || {
+                let mut dialog = rfd::FileDialog::new();
+                if let Some(d) = initial.filter(|d| d.is_dir()) {
+                    dialog = dialog.set_directory(d);
+                }
+                dialog.pick_folder()
+            },
+            |this, picked, cx| {
+                if let Some(dir) = picked {
+                    this.begin_inspect_pack(dir, cx);
+                }
+            },
+        );
+    }
+
+    fn begin_inspect_pack(&mut self, dir: std::path::PathBuf, cx: &mut Context<Self>) {
+        if self.upgrade.is_busy() || self.exporting || self.download.is_busy() {
+            return;
+        }
         let l = self.settings.language;
-        div()
+        self.upgrade.path = Some(dir.clone());
+        self.upgrade.pack = None;
+        self.upgrade.report = None;
+        self.upgrade.phase = UpgradePhase::Inspecting;
+        self.panel_error = None;
+        cx.notify();
+
+        let (tx, rx) = mpsc::channel();
+        std::thread::spawn(move || {
+            let _ = tx.send(album::inspect_existing_pack(&dir, l));
+        });
+        cx.spawn(async move |this, cx| {
+            loop {
+                cx.background_executor()
+                    .timer(Duration::from_millis(40))
+                    .await;
+                match rx.try_recv() {
+                    Ok(res) => {
+                        let _ = this.update(cx, |studio, cx| {
+                            studio.upgrade.phase = UpgradePhase::Idle;
+                            match res {
+                                Ok(pack) => {
+                                    studio.upgrade.target_visibility = match &pack.kind {
+                                        PackKind::Workshop { visibility, .. } => *visibility,
+                                        PackKind::Standalone => None,
+                                    };
+                                    studio.upgrade.pack = Some(pack);
+                                }
+                                Err(e) => {
+                                    studio.panel_error = Some(format!("{e:#}"));
+                                }
+                            }
+                            cx.notify();
+                        });
+                        break;
+                    }
+                    Err(mpsc::TryRecvError::Empty) => continue,
+                    Err(mpsc::TryRecvError::Disconnected) => {
+                        let _ = this.update(cx, |studio, cx| {
+                            studio.upgrade.phase = UpgradePhase::Idle;
+                            cx.notify();
+                        });
+                        break;
+                    }
+                }
+            }
+        })
+        .detach();
+    }
+
+    fn begin_upgrade_pack(&mut self, cx: &mut Context<Self>) {
+        if self.upgrade.is_busy() || self.exporting || self.download.is_busy() || self.dialog_open {
+            return;
+        }
+        let Some(dir) = self.upgrade.path.clone() else {
+            return;
+        };
+        let target_vis = self.upgrade.target_visibility;
+        let l = self.settings.language;
+        let total = self
+            .upgrade
+            .pack
+            .as_ref()
+            .map_or(1, |p| p.missing_bass.len().max(1));
+        self.upgrade.report = None;
+        self.upgrade.phase = UpgradePhase::Running {
+            done: 0,
+            total,
+            current: String::new(),
+        };
+        self.panel_error = None;
+        cx.notify();
+
+        enum Ev {
+            Progress(usize, usize, String),
+            Done(anyhow::Result<UpgradeReport>),
+        }
+        let (tx, rx) = mpsc::channel();
+        std::thread::spawn(move || {
+            let res = album::upgrade_existing_pack(&dir, target_vis, l, |d, t, s| {
+                let _ = tx.send(Ev::Progress(d, t, s));
+            });
+            let _ = tx.send(Ev::Done(res));
+        });
+        cx.spawn(async move |this, cx| {
+            loop {
+                cx.background_executor()
+                    .timer(Duration::from_millis(60))
+                    .await;
+                let mut latest = None;
+                let mut finished = None;
+                let mut disconnected = false;
+                loop {
+                    match rx.try_recv() {
+                        Ok(Ev::Progress(d, t, s)) => latest = Some((d, t, s)),
+                        Ok(Ev::Done(res)) => {
+                            finished = Some(res);
+                            break;
+                        }
+                        Err(mpsc::TryRecvError::Empty) => break,
+                        Err(mpsc::TryRecvError::Disconnected) => {
+                            disconnected = true;
+                            break;
+                        }
+                    }
+                }
+                let ok = this.update(cx, |studio, cx| {
+                    if let Some((done, total, current)) = latest
+                        && let UpgradePhase::Running {
+                            done: d,
+                            total: t,
+                            current: c,
+                        } = &mut studio.upgrade.phase
+                    {
+                        *d = done;
+                        *t = total;
+                        *c = current;
+                    }
+                    if let Some(res) = finished.take() {
+                        studio.upgrade.phase = UpgradePhase::Idle;
+                        match res {
+                            Ok(report) => {
+                                let refreshed = album::inspect_existing_pack(&report.path, l).ok();
+                                studio.upgrade.pack = refreshed;
+                                studio.upgrade.report = Some(report);
+                            }
+                            Err(e) => {
+                                studio.panel_error = Some(format!("{e:#}"));
+                            }
+                        }
+                    } else if disconnected {
+                        studio.upgrade.phase = UpgradePhase::Idle;
+                        studio.panel_error = Some(
+                            l.pick(
+                                "Pack update interrupted",
+                                "Actualización del pack interrumpida",
+                                "Atualização do pacote interrompida",
+                            )
+                            .into(),
+                        );
+                    }
+                    cx.notify();
+                });
+                if ok.is_err() || disconnected {
+                    break;
+                }
+                let still_running = this
+                    .read_with(cx, |s, _| {
+                        matches!(s.upgrade.phase, UpgradePhase::Running { .. })
+                    })
+                    .unwrap_or(false);
+                if !still_running {
+                    break;
+                }
+            }
+        })
+        .detach();
+    }
+
+    fn upgrade_page(&self, p: Palette, cx: &mut Context<Self>) -> Div {
+        let l = self.settings.language;
+        let busy = self.upgrade.is_busy();
+        let mut page = div()
             .flex()
             .flex_col()
-            .gap(px(20.))
-            .child(heading(l.pick(
-                "Who can see this pack?",
-                "¿Quién podrá ver el pack?",
-                "Quem poderá ver o pacote?",
-            )))
-            .child(label(
-                l.pick(
-                    "This sets visibility in workshop.txt. Studio only creates a local draft. Publish it separately in Project Zomboid.",
-                    "Esto define la visibilidad en workshop.txt. Studio solo genera un borrador local. La publicación se hace desde Project Zomboid.",
-                    "Isso define a visibilidade em workshop.txt. O Studio só cria um rascunho local. Publique pelo Project Zomboid.",
-                ),
-                p,
-            ))
-            .child(label(
-                self.album
-                    .output
-                    .join(format!("RMAlbum{}", self.id_input.read(cx).value()))
-                    .display()
-                    .to_string(),
-                p,
-            ))
+            .gap(px(14.))
             .child(
                 row()
                     .justify_between()
-                    .child(self.back(p, cx))
-                    .child(row().children(
-                        [Visibility::Private, Visibility::Public]
-                            .into_iter()
-                            .map(|v| {
-                                let private = matches!(v, Visibility::Private);
-                                let text = if private {
-                                    l.pick("Generate private", "Generar privado", "Gerar privado")
-                                } else {
-                                    l.pick("Generate public", "Generar público", "Gerar público")
-                                };
-                                button(text, text, p, private).on_click(cx.listener(
-                                    move |this, _, _, cx| {
-                                        this.album.visibility = v;
-                                        this.navigate(Page::Editor, cx);
-                                        this.start_export(cx);
-                                    },
-                                ))
-                            }),
-                    )),
+                    .child(heading(l.pick(
+                        "Update existing pack",
+                        "Actualizar pack existente",
+                        "Atualizar pacote existente",
+                    )))
+                    .when(!busy, |el| el.child(self.back(p, cx))),
             )
+            .child(label(
+                l.pick(
+                    "Upgrade an existing Workshop draft (private or public) or standalone mod in place: adds Bass DSP, reverbFactor/reverbMaxRange, RadioMagicAudioBytes, and Build 42.23+ versionMin while keeping Workshop ID, tags, and custom descriptions.",
+                    "Actualiza un borrador de Workshop (privado o público) o un mod local: añade el DSP Bass, reverbFactor/reverbMaxRange, RadioMagicAudioBytes y versionMin 42.23+ conservando el ID de Workshop, etiquetas y descripciones personalizadas.",
+                    "Atualize um rascunho do Workshop (privado ou público) ou mod local: adiciona DSP Bass, reverbFactor/reverbMaxRange, RadioMagicAudioBytes e versionMin 42.23+ preservando ID do Workshop, tags e descrições.",
+                ),
+                p,
+            ));
+
+        if !busy {
+            page = page.child(
+                row()
+                    .justify_between()
+                    .child(label(
+                        self.upgrade.path.as_ref().map_or_else(
+                            || {
+                                l.pick(
+                                    "No folder selected",
+                                    "Ninguna carpeta elegida",
+                                    "Nenhuma pasta selecionada",
+                                )
+                                .to_owned()
+                            },
+                            |path| path.display().to_string(),
+                        ),
+                        p,
+                    ))
+                    .child(
+                        button(
+                            "pick-upgrade-pack",
+                            l.pick("Choose pack folder", "Elegir carpeta", "Escolher pasta"),
+                            p,
+                            self.upgrade.pack.is_none(),
+                        )
+                        .on_click(cx.listener(|this, _, _, cx| this.pick_upgrade_pack(cx))),
+                    ),
+            );
+        }
+
+        if let Some(pack) = &self.upgrade.pack {
+            let layout = if pack.legacy_10_layer {
+                l.pick("10-layer legacy", "Legado 10 capas", "Legado 10 camadas")
+            } else if pack.missing_bass.is_empty() {
+                l.pick("6 layers", "6 capas", "6 camadas")
+            } else {
+                l.pick("5 layers", "5 capas", "5 camadas")
+            };
+            let mut badges = row()
+                .flex_wrap()
+                .child(pill(
+                    format!("{} CD", pack.track_keys.len()),
+                    p.start,
+                    p.start.opacity(0.16),
+                ))
+                .child(pill(layout, p.end, p.end.opacity(0.14)));
+
+            match &pack.kind {
+                PackKind::Workshop {
+                    workshop_id,
+                    visibility,
+                    raw_visibility,
+                    tags,
+                } => {
+                    let vis_str = visibility
+                        .map(Visibility::name)
+                        .or(raw_visibility.as_deref())
+                        .unwrap_or("unknown");
+                    badges = badges.child(pill(
+                        format!("Workshop · {vis_str}"),
+                        p.text_primary,
+                        p.card_raised,
+                    ));
+                    if let Some(id) = workshop_id {
+                        badges = badges.child(pill(format!("ID {id}"), p.end, p.end.opacity(0.14)));
+                    }
+                    if let Some(t) = tags.as_deref().filter(|s| !s.is_empty()) {
+                        badges = badges.child(pill(
+                            truncate_filename(t, 28),
+                            p.text_secondary,
+                            p.card_raised,
+                        ));
+                    }
+                }
+                PackKind::Standalone => {
+                    badges = badges.child(pill(
+                        l.pick("Standalone mod", "Mod independiente", "Mod avulso"),
+                        p.text_primary,
+                        p.card_raised,
+                    ));
+                }
+            }
+
+            let ver_text = match (&pack.version_min, &pack.version_max) {
+                (Some(min), Some(max)) => format!("min={min}, max={max} → min=42.23+"),
+                (Some(min), None) if pack.version_needs_update => {
+                    format!("min={min} → min=42.23+")
+                }
+                (Some(min), None) => format!("min={min}+ (OK)"),
+                _ => "missing → min=42.23+".to_owned(),
+            };
+
+            let mut card = div()
+                .flex()
+                .flex_col()
+                .gap(px(8.))
+                .p(px(14.))
+                .rounded(px(14.))
+                .bg(p.field)
+                .child(
+                    div()
+                        .text_size(px(15.))
+                        .font_weight(FontWeight::BOLD)
+                        .text_color(p.text_primary)
+                        .child(format!("{} · {}", pack.title, pack.mod_id)),
+                )
+                .child(badges)
+                .child(label(
+                    format!(
+                        "{}: {}",
+                        l.pick("Bass DSP", "DSP Bass", "DSP Bass"),
+                        if pack.missing_bass.is_empty() && pack.missing_bass_scripts.is_empty() {
+                            l.pick("Up to date", "Al día", "Atualizado").to_owned()
+                        } else {
+                            format!(
+                                "+{} {} · {} {}",
+                                pack.missing_bass.len(),
+                                l.pick("OGG to render", "OGG por generar", "OGG a gerar"),
+                                pack.missing_bass_scripts.len(),
+                                l.pick("script entries", "entradas script", "entradas script")
+                            )
+                        }
+                    ),
+                    p,
+                ))
+                .child(label(
+                    format!(
+                        "{}: {} · {}: {}",
+                        l.pick("Reverb script", "Script reverb", "Script reverb"),
+                        if pack.scripts_need_reverb == 0 {
+                            l.pick("Up to date", "Al día", "Atualizado").to_owned()
+                        } else {
+                            format!(
+                                "{} {}",
+                                pack.scripts_need_reverb,
+                                l.pick(
+                                    "clips to update",
+                                    "clips por actualizar",
+                                    "clipes a atualizar"
+                                )
+                            )
+                        },
+                        l.pick("Audio sizes", "Tamaños de audio", "Tamanhos de áudio"),
+                        if pack.has_audio_bytes {
+                            format!("{} (OK)", pack.audio_file_count)
+                        } else {
+                            format!("{} (add)", pack.audio_file_count)
+                        }
+                    ),
+                    p,
+                ))
+                .child(label(
+                    format!(
+                        "{}: {ver_text}{}",
+                        l.pick("Game version", "Versión del juego", "Versão do jogo"),
+                        if pack.missing_require {
+                            " · +require=RadioMagic"
+                        } else {
+                            ""
+                        }
+                    ),
+                    p,
+                ));
+
+            if !pack.missing_bass.is_empty() {
+                card = card.child(
+                    div()
+                        .text_size(px(12.))
+                        .text_color(p.warning)
+                        .child(l.pick(
+                            "Note: missing _Bass.ogg files are synthesized from existing _Clean.ogg (lossy-to-lossy). For maximum fidelity, re-export your JSON project from original FLAC/WAV files.",
+                            "Nota: los _Bass.ogg faltantes se generan desde _Clean.ogg (con pérdida sobre pérdida). Para máxima fidelidad, reexporta tu proyecto JSON desde los FLAC/WAV originales.",
+                            "Nota: os _Bass.ogg ausentes são gerados de _Clean.ogg (perda sobre perda). Para fidelidade máxima, reexporte seu projeto JSON dos FLAC/WAV originais.",
+                        )),
+                );
+            }
+            if pack.legacy_10_layer {
+                card = card.child(
+                    div()
+                        .text_size(px(12.))
+                        .text_color(p.text_muted)
+                        .child(l.pick(
+                            "Legacy 10-layer pack: existing *Cabin/*Far clips are preserved (11 files/track after adding Bass). Rebuild from original files for a smaller 6-layer pack.",
+                            "Pack legado de 10 capas: se conservan los clips *Cabin/*Far existentes (11 archivos/pista al añadir Bass). Reexporta desde los originales para un pack de 6 capas más ligero.",
+                            "Pacote legado de 10 camadas: os clipes *Cabin/*Far são mantidos (11 arquivos/faixa com Bass). Reexporte dos originais para 6 camadas mais leves.",
+                        )),
+                );
+            }
+            if pack.missing_clean_count > 0 {
+                card = card.child(div().text_size(px(12.)).text_color(p.danger).child(format!(
+                    "{} {}",
+                    pack.missing_clean_count,
+                    l.pick(
+                        "track(s) missing _Clean audio file; skipped for Bass generation.",
+                        "pista(s) sin archivo _Clean; omitidas al generar Bass.",
+                        "faixa(s) sem arquivo _Clean; ignoradas ao gerar Bass."
+                    )
+                )));
+            }
+
+            if matches!(pack.kind, PackKind::Workshop { .. }) && !busy {
+                let current_vis = self.upgrade.target_visibility;
+                card =
+                    card.child(
+                        row()
+                            .child(label(
+                                l.pick(
+                                    "workshop.txt visibility:",
+                                    "Visibilidad workshop.txt:",
+                                    "Visibilidade workshop.txt:",
+                                ),
+                                p,
+                            ))
+                            .children([Visibility::Private, Visibility::Public].into_iter().map(
+                                |v| {
+                                    let text = match v {
+                                        Visibility::Private => {
+                                            l.pick("Private", "Privado", "Privado")
+                                        }
+                                        Visibility::Public => {
+                                            l.pick("Public", "Público", "Público")
+                                        }
+                                    };
+                                    button(text, text, p, current_vis == Some(v)).on_click(
+                                        cx.listener(move |this, _, _, cx| {
+                                            this.upgrade.target_visibility = Some(v);
+                                            cx.notify();
+                                        }),
+                                    )
+                                },
+                            )),
+                    );
+            }
+
+            page = page.child(card);
+        }
+
+        if let Some(report) = &self.upgrade.report
+            && !busy
+        {
+            let open_dir = report.path.clone();
+            page = page.child(
+                div()
+                    .flex()
+                    .flex_col()
+                    .gap(px(8.))
+                    .p(px(12.))
+                    .rounded(px(12.))
+                    .bg(p.field)
+                    .child(
+                        div()
+                            .text_size(px(13.))
+                            .font_weight(FontWeight::SEMIBOLD)
+                            .text_color(p.end)
+                            .child(format!(
+                                "{} · Bass +{} · Reverb {} · Audio {}",
+                                l.pick("Pack updated", "Pack actualizado", "Pacote atualizado"),
+                                report.bass_rendered,
+                                report.reverb_updated,
+                                report.audio_entries
+                            )),
+                    )
+                    .child(
+                        row().child(
+                            button(
+                                "open-upgraded",
+                                l.pick("Open folder", "Abrir carpeta", "Abrir pasta"),
+                                p,
+                                false,
+                            )
+                            .on_click(move |_, _, _| open_path(&open_dir)),
+                        ),
+                    ),
+            );
+        }
+
+        match &self.upgrade.phase {
+            UpgradePhase::Inspecting => {
+                page = page.child(label(
+                    l.pick("Inspecting pack…", "Analizando pack…", "Analisando pacote…"),
+                    p,
+                ));
+            }
+            UpgradePhase::Running {
+                done,
+                total,
+                current,
+            } => {
+                let ratio = (*done as f32 / (*total).max(1) as f32).clamp(0.0, 1.0);
+                page = page.child(
+                    div()
+                        .flex()
+                        .flex_col()
+                        .gap(px(8.))
+                        .p(px(14.))
+                        .rounded(px(14.))
+                        .bg(p.field)
+                        .child(label(format!("{done} / {total} · {current}"), p))
+                        .child(
+                            div()
+                                .w_full()
+                                .h(px(7.))
+                                .rounded(px(99.))
+                                .bg(p.bg.opacity(0.6))
+                                .overflow_hidden()
+                                .child(
+                                    div()
+                                        .h_full()
+                                        .w(relative(ratio.max(0.03)))
+                                        .rounded(px(99.))
+                                        .bg(linear_gradient(
+                                            90.,
+                                            linear_color_stop(p.start, 0.),
+                                            linear_color_stop(p.end, 1.),
+                                        )),
+                                ),
+                        ),
+                );
+            }
+            UpgradePhase::Idle => {
+                if let Some(pack) = &self.upgrade.pack {
+                    let needed = pack.needs_any_update(self.upgrade.target_visibility);
+                    page = page.child(
+                        row().child(
+                            button(
+                                "run-upgrade-pack",
+                                if needed {
+                                    l.pick(
+                                        "Apply update",
+                                        "Aplicar actualización",
+                                        "Aplicar atualização",
+                                    )
+                                } else {
+                                    l.pick(
+                                        "Re-verify & rewrite",
+                                        "Reverificar y guardar",
+                                        "Reverificar e salvar",
+                                    )
+                                },
+                                p,
+                                needed,
+                            )
+                            .on_click(cx.listener(|this, _, _, cx| this.begin_upgrade_pack(cx))),
+                        ),
+                    );
+                }
+            }
+        }
+
+        page
+    }
+
+    fn visibility_page(&self, p: Palette, cx: &mut Context<Self>) -> Div {
+        let l = self.settings.language;
+        let dest = self
+            .album
+            .output
+            .join(format!("RMAlbum{}", self.id_input.read(cx).value()));
+        let existing = self.existing_summary.as_ref();
+        let is_update = dest.exists();
+        let active_vis = existing
+            .and_then(|s| s.visibility)
+            .unwrap_or(Visibility::Private);
+
+        let mut page = div()
+            .flex()
+            .flex_col()
+            .gap(px(16.))
+            .child(heading(if is_update {
+                l.pick(
+                    "Update existing pack",
+                    "Actualizar pack existente",
+                    "Atualizar pacote existente",
+                )
+            } else {
+                l.pick(
+                    "Who can see this pack?",
+                    "¿Quién podrá ver el pack?",
+                    "Quem poderá ver o pacote?",
+                )
+            }))
+            .child(label(
+                l.pick(
+                    "This sets visibility in workshop.txt. Studio only creates or updates a local draft. Publish it separately in Project Zomboid.",
+                    "Esto define la visibilidad en workshop.txt. Studio solo crea o actualiza un borrador local. La publicación se hace desde Project Zomboid.",
+                    "Isso define a visibilidade em workshop.txt. O Studio só cria ou atualiza um rascunho local. Publique pelo Project Zomboid.",
+                ),
+                p,
+            ))
+            .child(label(dest.display().to_string(), p));
+
+        if is_update {
+            let mut info_badges = row().flex_wrap().child(pill(
+                l.pick("Existing pack", "Pack existente", "Pacote existente"),
+                p.warning,
+                p.warning.opacity(0.16),
+            ));
+            if let Some(s) = existing {
+                if let Some(id) = &s.workshop_id {
+                    info_badges =
+                        info_badges.child(pill(format!("ID {id}"), p.end, p.end.opacity(0.14)));
+                }
+                if let Some(vis) = s.raw_visibility.as_deref() {
+                    info_badges = info_badges.child(pill(
+                        format!("workshop: {vis}"),
+                        p.text_primary,
+                        p.card_raised,
+                    ));
+                }
+                if let Some(t) = s.tags.as_deref().filter(|t| !t.is_empty()) {
+                    info_badges = info_badges.child(pill(
+                        truncate_filename(t, 28),
+                        p.text_secondary,
+                        p.card_raised,
+                    ));
+                }
+            }
+            let mut notice = div()
+                .flex()
+                .flex_col()
+                .gap(px(8.))
+                .p(px(12.))
+                .rounded(px(12.))
+                .bg(p.field)
+                .child(info_badges)
+                .child(label(
+                    l.pick(
+                        "Existing Workshop ID and tags are preserved automatically.",
+                        "El ID de Workshop y las etiquetas existentes se conservan automáticamente.",
+                        "O ID do Workshop e as tags existentes são preservados automaticamente.",
+                    ),
+                    p,
+                ));
+
+            if let Some(s) = existing
+                && s.track_count > self.album.tracks.len()
+            {
+                notice = notice.child(
+                    div()
+                        .text_size(px(12.))
+                        .text_color(p.danger)
+                        .child(format!(
+                            "{} ({} → {})",
+                            l.pick(
+                                "Warning: fewer tracks than existing pack; CD IDs above the new count will disappear from saves",
+                                "Aviso: hay menos pistas que en el pack actual; los ID de CD superiores desaparecerán de partidas guardadas",
+                                "Aviso: há menos faixas que no pacote atual; IDs de CD acima do novo total desaparecerão dos saves"
+                            ),
+                            s.track_count,
+                            self.album.tracks.len()
+                        )),
+                );
+            }
+
+            if existing.is_some() {
+                let keep = self.keep_workshop_text;
+                notice = notice.child(
+                    row().child(
+                        button(
+                            "toggle-keep-ws",
+                            if keep {
+                                l.pick(
+                                    "Keeping existing workshop.txt text",
+                                    "Conservando texto actual de workshop.txt",
+                                    "Mantendo texto atual de workshop.txt",
+                                )
+                            } else {
+                                l.pick(
+                                    "Regenerating workshop.txt text",
+                                    "Regenerando texto de workshop.txt",
+                                    "Regerando texto de workshop.txt",
+                                )
+                            },
+                            p,
+                            keep,
+                        )
+                        .on_click(cx.listener(|this, _, _, cx| {
+                            this.keep_workshop_text = !this.keep_workshop_text;
+                            cx.notify();
+                        })),
+                    ),
+                );
+            }
+            page = page.child(notice);
+        }
+
+        page.child(
+            row().justify_between().child(self.back(p, cx)).child(
+                row().children(
+                    [Visibility::Private, Visibility::Public]
+                        .into_iter()
+                        .map(|v| {
+                            let private = matches!(v, Visibility::Private);
+                            let text = match (is_update, private) {
+                                (true, true) => l.pick(
+                                    "Update private",
+                                    "Actualizar privado",
+                                    "Atualizar privado",
+                                ),
+                                (true, false) => l.pick(
+                                    "Update public",
+                                    "Actualizar público",
+                                    "Atualizar público",
+                                ),
+                                (false, true) => {
+                                    l.pick("Generate private", "Generar privado", "Gerar privado")
+                                }
+                                (false, false) => {
+                                    l.pick("Generate public", "Generar público", "Gerar público")
+                                }
+                            };
+                            let highlight = if is_update { v == active_vis } else { private };
+                            button(text, text, p, highlight).on_click(cx.listener(
+                                move |this, _, _, cx| {
+                                    this.album.visibility = v;
+                                    this.navigate(Page::Editor, cx);
+                                    this.start_export(cx);
+                                },
+                            ))
+                        }),
+                ),
+            ),
+        )
     }
 
     pub fn render_panel(&self, p: Palette, cx: &mut Context<Self>) -> Div {
@@ -1625,6 +2346,7 @@ impl StudioView {
             Page::Settings => self.settings_page(p, cx),
             Page::Download => self.download_page(p, cx),
             Page::Visibility => self.visibility_page(p, cx),
+            Page::Upgrade => self.upgrade_page(p, cx),
             Page::Editor => return div(),
         };
         div()
@@ -1696,7 +2418,7 @@ impl StudioView {
             (l.pick("Track order","Orden de pistas","Ordem das faixas"),
              l.pick("Click a title to rename it. Move tracks up or down before exporting. Each position becomes a permanent CD number.","Pulsa un título para editarlo. Usa Subir y Bajar antes de generar el pack. Cada posición se convierte en el número permanente de un CD.","Clique no título para editar. Use Subir e Descer antes de gerar o pacote. Cada posição vira o número permanente de um CD.")),
             (l.pick("Sound profile","Perfil de sonido","Perfil de áudio"),
-             l.pick("Optimized reduces memory use. Classic keeps more music layers at 48 kHz. Both generate five OGG layers per track.","Optimizado reduce el uso de memoria. Clásico conserva más capas de música a 48 kHz. Ambos generan cinco capas OGG por pista.","Otimizado reduz o uso de memória. Clássico mantém mais camadas musicais a 48 kHz. Ambos geram cinco camadas OGG por faixa.")),
+             l.pick("Optimized reduces memory use. Classic keeps more music layers at 48 kHz. Both generate six OGG layers per track (incl. Bass).","Optimizado reduce el uso de memoria. Clásico conserva más capas de música a 48 kHz. Ambos generan seis capas OGG por pista (incl. Bass).","Otimizado reduz o uso de memória. Clássico mantém mais camadas musicais a 48 kHz. Ambos geram seis camadas OGG por faixa (incl. Bass).")),
             (l.pick("Save your project","Guarda el proyecto","Salve o projeto"),
              l.pick("Save Project stores paths and titles in JSON. Keep the original files in place. Use Open to resume editing.","Guardar proyecto conserva rutas y títulos en un JSON. Mantén los archivos originales en su sitio y usa Abrir para continuar.","Salvar projeto guarda caminhos e títulos em JSON. Mantenha os originais no lugar e use Abrir para continuar.")),
             (l.pick("Generate your pack","Genera tu pack","Gere seu pacote"),

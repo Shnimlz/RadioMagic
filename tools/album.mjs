@@ -42,7 +42,7 @@ write(join(stage,'workshop.txt'), [
     'title='+name,
     'description='+description.EN,
     'description=',
-    'description=[b]Requires Radio Magic for Project Zomboid 42.23.[/b] Enable the core mod first, then this pack. Analog Acoustics is optional.',
+    'description=[b]Requires Radio Magic for Project Zomboid 42.23+.[/b] Enable the core mod first, then this pack. Analog Acoustics is optional.',
     'description=Adds '+tracks.length+' collectible CD'+(tracks.length === 1 ? '' : 's')+' to the loot tables and the 99.4 FM playlist. Play a disc in a portable deck, car or compatible radio.',
     'description=Use the same pack version on the server and every client. Late listeners join at the next segment. Eject discs before removing the pack.',
     'description=Avoid enabling duplicate local and Workshop copies. Restart the game after updating the catalog.',
@@ -52,7 +52,8 @@ write(join(stage,'workshop.txt'), [
 ])
 if (!rendered && existsSync(join(root, 'Cargo.toml'))) execFileSync('cargo',['+stable','build','--locked','--release'],{cwd:root,stdio:'inherit'})
 const scripts = ['module Base','{']
-const modes = ['Clean', 'Radio', 'Tape', 'Stereo', 'Far']
+const modes = ['Clean', 'Radio', 'Tape', 'Stereo', 'Bass', 'Far']
+const reverbFor = mode => mode === 'Clean' ? [0.55, 24] : mode === 'Bass' ? [0.72, 32] : mode === 'Far' ? [0.88, 45] : [0.68, 28]
 for (const {key,src} of tracks) {
     const stem = 'RM_' + key
     if (!rendered) execFileSync(join(root,'tools/render-track.sh'),[src,join(sound,stem)],{cwd:root,stdio:'inherit'})
@@ -61,9 +62,11 @@ for (const {key,src} of tracks) {
     for (const mode of modes) {
         const clip = stem + '_' + mode
         const file = clip + '.ogg'
+        const [reverb, rmax] = reverbFor(mode)
         if (rendered) copyFileSync(join(rendered,file), join(sound,file))
         scripts.push('    sound '+clip,'    {','        category = RadioMagic,','        is3D = true,','        clip',
-            '        {','            file = media/sound/'+file+',','            distanceMin = 8,','            distanceMax = 45,','        }','    }')
+            '        {','            file = media/sound/'+file+',','            distanceMin = 8,','            distanceMax = 45,',
+            '            reverbFactor = '+reverb+',','            reverbMaxRange = '+rmax+',','        }','    }')
     }
 }
 write(join(media,'scripts',mod+'.txt'), [...scripts,'}'])

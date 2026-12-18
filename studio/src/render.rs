@@ -28,6 +28,7 @@ pub fn process(
         "Radio" => ("radio", 250., 4100., 1.55, 0.),
         "Tape" => ("music", 50., 11000., 1.25, 0.8),
         "Stereo" => ("music", 38., 16000., 1.05, 1.),
+        "Bass" => ("bass-boost-3d", 28., 17500., 1.08, 1.15),
         _ => return Err("unknown preset".into()),
     };
     let mut distant = far

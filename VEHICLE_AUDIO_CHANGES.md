@@ -65,6 +65,24 @@ Base commit: `6523b36` (Build 42.23)
 - Added real AA battery (`Base.Battery`) support and normal game-time drain (`0.0003 * elapsedMinutes` while playing, auto-init `0.75` on legacy/new decks) to `Base.RMDeck` in `RMPlayer.lua` + `RMWindow.lua` (shows battery % and `Battery +` / `Battery -` swap button, stops playback at 0%).
 - `RMWindow.lua` also displays vehicle era in `EQ / <Preset> (<era>)` and shows `Broken by zombies` / `No battery` status.
 
+### 6. Studio & Album Kit update (6-layer `Bass` DSP, reverb, existing packs, Build 42.23+)
+- **Forward-compatibility audit (`projectzomboid.jar`)**:
+  - `ChooseGameInfo$Mod.isAvailableSelf()` enforces `versionMin` and optional `versionMax`; omitting `versionMax` already allows 42.23 and all later builds.
+  - `ZomboidFileSystem.getModVersionDirName()` compares the `42/` folder against `Core.getBreakModGameVersion()`, so true version-independence across arbitrary future PZ major updates is impossible without updating the folder/APIs when PZ breaks compatibility.
+  - Confirmed `mods/RadioMagic/42/mod.info`, `mods/RadioMagicAnalog/42/mod.info`, `studio/src/album.rs`, and `tools/album.mjs` all use `versionMin=42.23` with no `versionMax`. Updated Studio navbar badge `B42.23` → `B42.23+` and `workshop.txt` boilerplate text to `Build 42.23+`.
+- **`studio/src/render.rs`**: Added `"Bass" => ("bass-boost-3d", 28., 17500., 1.08, 1.15)` matching `src/main.rs`.
+- **`studio/src/album.rs`**:
+  - Added `LAYERS_PER_TRACK = 6`, `MIN_PZ_VERSION = "42.23"`, `Bass` layer encoding (`32000` Hz stereo q:a 3 in Optimized/compact, `48000` Hz stereo q:a 5 in Classic), and `reverbFactor`/`reverbMaxRange` script emission matching `build.sh` (`Clean`/`Cabin`: `0.55/24`, `Radio`/`Tape`/`Stereo`: `0.68/28`, `Bass`: `0.72/32`, `Far`: `0.88/45`).
+  - Added `ExportOptions`, `read_workshop_summary`, `inspect_existing_pack`, and `upgrade_existing_pack` with atomic staged swaps (`swap_staged_dir` with rollback on rename failure and hardlink-with-copy fallback).
+  - Full rebuild over an existing `RMAlbum<ID>` now updates atomically while preserving Workshop `id=`, `tags=`, and optionally existing `workshop.txt` description lines (`keep_workshop_text`).
+  - In-place upgrade works for both Workshop drafts (private or public) and standalone `Zomboid/mods/RMAlbum*` folders without original FLAC/WAV files: synthesizes missing `RM_<key>_Bass.ogg` from `RM_<key>_Clean.ogg` (auto-detecting Compact vs Classic from `_Stereo.ogg` rate), injects/updates `reverbFactor`/`reverbMaxRange` + missing `sound RM_<key>_Bass` blocks across all script `.txt` files (idempotent), regenerates `RadioMagicDurations` + `RadioMagicAudioBytes` via pure-Rust header/EOS reader, normalizes `mod.info` (`versionMin>=42.23`, strips `versionMax`, ensures `require=RadioMagic`), preserves `workshop.txt` `id=`, `tags=`, and descriptions verbatim (allowing visibility keep/toggle), and keeps legacy 10-layer `*Cabin`/`*Far` files intact.
+- **`studio/src/main.rs` & `studio/src/panels.rs`**:
+  - Updated all `5`-layer counters/progress denominators/EN+ES+PT copy to `6` layers (incl. `Bass`).
+  - Added `Update pack` button on hero row → `Page::Upgrade` panel with inspection summary, Workshop ID/visibility/tags pills, honest lossy-to-lossy and legacy 10-layer notices, visibility selector, and progress bar.
+  - Updated `Page::Visibility` and left-card pill to detect existing packs (`Will update`), warn on track count shrink, toggle `keep_workshop_text`, and highlight existing visibility.
+  - Added CLI flags `--export <project.json> [--update] [--rewrite-workshop]` and `--upgrade <pack-dir> [--visibility private|public]`.
+- **`tools/album.mjs`, `tests/check-pack.mjs`, `studio/README.md`**: Updated to emit and verify 6 layers (`Bass` included) with exact `reverbFactor`/`reverbMaxRange` values and `42.23+` documentation.
+
 ## Verification Results (Facts)
 
 - `bash build.sh` & `bash tools/fm-layers.sh`: OK (all 5 demo tracks × 6 layers + 20 FM clips × 5 layers, 130/130 script entries contain `reverbFactor` and `reverbMaxRange`).
@@ -76,16 +94,25 @@ Base commit: `6523b36` (Build 42.23)
 - `lua tests/convoy_flood.lua`: PASS.
 - `KahluaStress.java` (real Kahlua2 VM): `ALL KAHLUA2 HEAVY TESTS PASSED`.
 - Local game sync: `diff -rq` confirms `~/Zomboid/mods/RadioMagic` and `~/Zomboid/mods/RadioMagicAnalog` match repo identically (without touching `default.txt`, `damnlib`, or album mods).
+- `cargo +stable clippy --manifest-path studio/Cargo.toml --all-targets --locked -- -D warnings`: 0 warnings.
+- `cargo +stable test --manifest-path studio/Cargo.toml --release --locked`: 63 passed, 0 failed, 1 ignored (includes `bass_dsp_render_accepts_bass_mode`, `bass_layer_and_reverb_match_mod_spec`, `mod_info_normalization_is_forward_compatible`, `workshop_rewrite_preserves_id_tags_and_descriptions`, `sound_script_update_is_idempotent_and_appends_bass`, `upgrade_five_layer_pack_adds_bass_reverb_and_preserves_workshop_id`).
+- `cargo +stable build --manifest-path studio/Cargo.toml --release --locked`: OK (`studio/target/release/radio-magic-studio`).
+- `node tools/album.mjs` + `node tests/check-pack.mjs` on `albums/example`: passed both `compact` and `full` profiles (`1 CDs, 6 OGGs, 20.0 seconds`).
+- `--upgrade` verified on isolated `/tmp` copies of real packs (originals untouched):
+  - `RMAlbumMidnight93` (public, `id=3858047507`, 10-layer legacy Classic 48 kHz): pass 1 `bass=1, reverb=300, audio=11`, pass 2 `bass=0, reverb=0, audio=11`; preserved `id=3858047507`, `tags=Build 42;Audio`, `visibility=public`, full custom tracklist; generated 48 kHz `Bass` matching `Stereo` byte count (`21651696`).
+  - `RMAlbumMixesYoutube` (private, 5-layer Compact 32 kHz): pass 1 `bass=1, reverb=250, audio=6`, pass 2 `bass=0, reverb=0, audio=6`; generated 32 kHz `Bass` matching `Stereo` byte count (`18918636`).
 
 ## Known Limitations & In-Game Test Checklist
 
 - Real-time per-vehicle DSP/EQ is impossible in pure Lua (no FMOD filter API); differentiation uses 4 real pre-rendered DSP layers (`Radio`/`Tape`/`Stereo`/`Bass`) + `Clean`/`Far` + per-vehicle acoustic/gain/seal/range/reverb/3D parameters.
 - KI5 catalog covers all 343 powered vehicles + 136 prefix rules from the installed `KI5EngineSounds` catalog; newer KI5 vehicles released after Dec 2026 fall back to DAMN year heuristic or `DEFAULT`.
+- True version-agnostic PZ compatibility across arbitrary future breaking updates is impossible (`Core.getBreakModGameVersion()` gates the `42/` folder and future API changes can break Lua); mods/packs only omit `versionMax` with `versionMin=42.23`.
+- In-place pack upgrade synthesizes missing `_Bass.ogg` from existing `_Clean.ogg` (lossy-to-lossy) and preserves legacy 10-layer `*Cabin`/`*Far` clips (11 files/track); re-exporting from original FLAC/WAV masters produces cleaner, smaller 6-layer packs.
 - Not yet playtested inside live PZ 42.23 GUI/audio:
   - Test open driver window vs open passenger door 3D left/right panning outside a car.
   - Test house interior (closed door, closed window, open window, open door, closed door + open window) vs listening from inside a parked car.
   - Test `Bass Boost` on `Base.SportsCar`, `Base.92nissanGTR`, or `Base.04vwTouran` (and fallback to `Stereo` with `RMAlbumMidnight93`).
   - Test `ZombieDestroyVehicles = true` and `ZombieDestroyRadios = true` in Sandbox / ModOptions.
   - Test `Base.RMDeck` battery drain + eject/insert `Base.Battery`.
-- `studio/` and `tools/album.mjs` do not export `_Bass.ogg` yet (intentional scope limit pending playtest).
+  - Test Studio GUI `Page::Upgrade` and `Page::Visibility` update flow visually in desktop window (`~/Applications/RadioMagicStudio` and `dist/` remain on CI build `6523b36` until user asks to push/package).
 - **NOT pushed to GitHub** (`origin/main` stays at `6523b36`).

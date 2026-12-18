@@ -10,7 +10,7 @@ mod render;
 mod settings;
 mod theme;
 
-use album::Album;
+use album::{Album, ExportOptions, LAYERS_PER_TRACK, WorkshopSummary};
 use gpui::{
     Animation, AnimationExt as _, App, Bounds, BoxShadow, Context, Entity, ExternalPaths,
     Focusable, FontWeight, Hsla, ObjectFit, SharedString, TitlebarOptions, Window, WindowBounds,
@@ -18,7 +18,7 @@ use gpui::{
     prelude::*, px, relative, rgb, size, uniform_list,
 };
 use input::{TextInput, bind_input_keys};
-use panels::{DownloadState, Page};
+use panels::{DownloadState, Page, UpgradeState};
 use settings::Settings;
 use std::{
     borrow::Cow,
@@ -49,6 +49,9 @@ struct StudioView {
     url_input: Entity<TextInput>,
     format: download::Format,
     download: DownloadState,
+    upgrade: UpgradeState,
+    existing_summary: Option<WorkshopSummary>,
+    keep_workshop_text: bool,
     tool_cache: Arc<download::ToolCache>,
     panel_error: Option<String>,
     status_msg: String,
@@ -191,6 +194,9 @@ impl StudioView {
             url_input,
             format: download::Format::default(),
             download: DownloadState::default(),
+            upgrade: UpgradeState::default(),
+            existing_summary: None,
+            keep_workshop_text: true,
             tool_cache: Arc::new(download::ToolCache::new()),
             panel_error: None,
             status_msg: l
@@ -212,7 +218,7 @@ impl StudioView {
         F: FnOnce() -> T + Send + 'static,
         OnDone: FnOnce(&mut Self, T, &mut Context<Self>) + 'static,
     {
-        if self.dialog_open || self.exporting || self.download.is_busy() {
+        if self.dialog_open || self.exporting || self.download.is_busy() || self.upgrade.is_busy() {
             return;
         }
         self.dialog_open = true;
@@ -493,11 +499,20 @@ impl StudioView {
     }
 
     fn start_export(&mut self, cx: &mut Context<Self>) {
-        if self.exporting || self.dialog_open || self.download.is_busy() {
+        if self.exporting || self.dialog_open || self.download.is_busy() || self.upgrade.is_busy() {
             return;
         }
         self.commit_track_edit(cx);
         self.sync_album_from_inputs(cx);
+        let update_existing = self
+            .album
+            .output
+            .join(format!("RMAlbum{}", self.album.id))
+            .exists();
+        let opts = ExportOptions {
+            update_existing,
+            keep_workshop_text: update_existing && self.keep_workshop_text,
+        };
         self.exporting = true;
         self.export_done = 0;
         self.dest = None;
@@ -513,7 +528,7 @@ impl StudioView {
         let l = self.settings.language;
         let album = self.album.clone();
         std::thread::spawn(move || {
-            let res = album.export(l, |n, s| {
+            let res = album.export_with_options(l, opts, |n, s| {
                 let _ = tx.send(ExportEvent::Layer(n, s));
             });
             let _ = tx.send(ExportEvent::End(res));
@@ -658,7 +673,7 @@ impl StudioView {
                             .text_color(p.start)
                             .child("Studio"),
                     )
-                    .child(pill("B42.23", p.end, p.end.opacity(0.14))),
+                    .child(pill("B42.23+", p.end, p.end.opacity(0.14))),
             )
             .child(
                 div()
@@ -1039,7 +1054,7 @@ impl StudioView {
                             )
                             .when(dest_exists, |el| {
                                 el.child(pill(
-                                    l.pick("Already exists", "Ya existe", "Já existe"),
+                                    l.pick("Will update", "Se actualizará", "Será atualizado"),
                                     p.warning,
                                     p.warning.opacity(0.16),
                                 ))
@@ -1174,7 +1189,7 @@ impl StudioView {
                                 p.start.opacity(0.16),
                             ))
                             .child(pill(
-                                format!("{} OGG", total_tracks * 5),
+                                format!("{} OGG", total_tracks * LAYERS_PER_TRACK),
                                 p.end,
                                 p.end.opacity(0.14),
                             )),
@@ -1566,9 +1581,9 @@ impl StudioView {
                                     .text_size(px(11.5))
                                     .text_color(p.text_secondary)
                                     .child(if compact {
-                                        l.pick("5 layers/track · Radio & Far 16 kHz mono, Tape 24 kHz, Stereo 32 kHz.", "5 capas · Radio y Far 16 kHz mono, Tape 24 kHz, Stereo 32 kHz.", "5 camadas · Radio e Far 16 kHz mono, Tape 24 kHz, Stereo 32 kHz.")
+                                        l.pick("6 layers/track · Radio & Far 16 kHz mono, Tape 24 kHz, Stereo & Bass 32 kHz.", "6 capas · Radio y Far 16 kHz mono, Tape 24 kHz, Stereo y Bass 32 kHz.", "6 camadas · Radio e Far 16 kHz mono, Tape 24 kHz, Stereo e Bass 32 kHz.")
                                     } else {
-                                        l.pick("5 layers/track · 48 kHz stereo music, 16 kHz mono Radio & Far.", "5 capas · Música a 48 kHz estéreo, Radio y Far a 16 kHz mono.", "5 camadas · Música a 48 kHz estéreo, Radio e Far a 16 kHz mono.")
+                                        l.pick("6 layers/track · 48 kHz stereo music (incl. Bass), 16 kHz mono Radio & Far.", "6 capas · Música a 48 kHz estéreo (incl. Bass), Radio y Far a 16 kHz mono.", "6 camadas · Música a 48 kHz estéreo (incl. Bass), Radio e Far a 16 kHz mono.")
                                     }),
                             )
                             .child(
@@ -1676,7 +1691,7 @@ impl StudioView {
 
     fn render_footer(&self, p: Palette, _cx: &mut Context<Self>) -> impl IntoElement {
         let l = self.settings.language;
-        let total_layers = (self.album.tracks.len() * 5).max(1) as f32;
+        let total_layers = (self.album.tracks.len() * LAYERS_PER_TRACK).max(1) as f32;
         let progress = (self.export_done as f32 / total_layers).clamp(0.0, 1.0);
         let dest = self.dest.clone();
 
@@ -1785,7 +1800,11 @@ impl Render for StudioView {
             .font_family("Space Grotesk")
             .text_color(p.text_primary)
             .on_drop(cx.listener(|this, paths: &ExternalPaths, _window, cx| {
-                if !this.exporting && !this.dialog_open && !this.download.is_busy() {
+                if !this.exporting
+                    && !this.dialog_open
+                    && !this.download.is_busy()
+                    && !this.upgrade.is_busy()
+                {
                     this.add_paths(paths.paths().to_vec(), cx);
                 }
             }))
@@ -1857,27 +1876,50 @@ impl Render for StudioView {
                                         p.end.opacity(0.13),
                                     )),
                             )
-                            .child(if ready {
-                                pill(
-                                    l.pick(
-                                        "Ready to export",
-                                        "Listo para exportar",
-                                        "Pronto para exportar",
-                                    ),
-                                    p.end,
-                                    p.end.opacity(0.16),
-                                )
-                            } else {
-                                pill(
-                                    l.pick(
-                                        "Local processing",
-                                        "Procesamiento local",
-                                        "Processamento local",
-                                    ),
-                                    p.text_secondary,
-                                    p.card_raised,
-                                )
-                            }),
+                            .child(
+                                div()
+                                    .flex()
+                                    .items_center()
+                                    .gap(px(8.0))
+                                    .child(
+                                        panels::button(
+                                            "btn-upgrade-pack",
+                                            l.pick(
+                                                "Update pack",
+                                                "Actualizar pack",
+                                                "Atualizar pacote",
+                                            ),
+                                            p,
+                                            false,
+                                        )
+                                        .on_click(
+                                            cx.listener(|this, _, _, cx| {
+                                                this.navigate(Page::Upgrade, cx);
+                                            }),
+                                        ),
+                                    )
+                                    .child(if ready {
+                                        pill(
+                                            l.pick(
+                                                "Ready to export",
+                                                "Listo para exportar",
+                                                "Pronto para exportar",
+                                            ),
+                                            p.end,
+                                            p.end.opacity(0.16),
+                                        )
+                                    } else {
+                                        pill(
+                                            l.pick(
+                                                "Local processing",
+                                                "Procesamiento local",
+                                                "Processamento local",
+                                            ),
+                                            p.text_secondary,
+                                            p.card_raised,
+                                        )
+                                    }),
+                            ),
                     )
                     // 2-column workspace
                     .child(
@@ -1897,16 +1939,56 @@ impl Render for StudioView {
 }
 
 fn main() {
-    if let Some(path) = std::env::args_os()
-        .nth(1)
-        .filter(|p| p == "--export")
-        .and_then(|_| std::env::args_os().nth(2))
+    let args: Vec<std::ffi::OsString> = std::env::args_os().collect();
+    if args.get(1).is_some_and(|p| p == "--export")
+        && let Some(path) = args.get(2)
     {
+        let update_existing = args.iter().skip(3).any(|a| a == "--update");
+        let keep_workshop_text = !args.iter().skip(3).any(|a| a == "--rewrite-workshop");
         let result = (|| -> anyhow::Result<()> {
             let a: Album = serde_json::from_slice(&fs::read(path)?)?;
+            let opts = ExportOptions {
+                update_existing,
+                keep_workshop_text: update_existing && keep_workshop_text,
+            };
             println!(
                 "{}",
-                a.export(Settings::load().language, |_, _| {})?.display()
+                a.export_with_options(Settings::load().language, opts, |_, _| {})?
+                    .display()
+            );
+            Ok(())
+        })();
+        if let Err(e) = result {
+            eprintln!("{e:#}");
+            std::process::exit(1);
+        }
+        return;
+    }
+    if args.get(1).is_some_and(|p| p == "--upgrade")
+        && let Some(path) = args.get(2)
+    {
+        let target_vis = args
+            .windows(2)
+            .find(|w| w[0] == "--visibility")
+            .and_then(|w| match w[1].to_str() {
+                Some("private") => Some(album::Visibility::Private),
+                Some("public") => Some(album::Visibility::Public),
+                _ => None,
+            });
+        let result = (|| -> anyhow::Result<()> {
+            let report = album::upgrade_existing_pack(
+                Path::new(path),
+                target_vis,
+                Settings::load().language,
+                |_, _, _| {},
+            )?;
+            println!(
+                "{} (bass={}, reverb={}, audio={}, version_updated={})",
+                report.path.display(),
+                report.bass_rendered,
+                report.reverb_updated,
+                report.audio_entries,
+                report.version_updated
             );
             Ok(())
         })();

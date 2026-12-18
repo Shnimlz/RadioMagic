@@ -10,7 +10,8 @@ const items = [...text.matchAll(/item (RMTape_(\w+))/g)]
 assert.equal(items.length, Number(expected))
 const translations = ['ES', 'EN'].map(lang => JSON.parse(readFileSync(media + 'lua/shared/Translate/' + lang + '/ItemName.json')))
 const files = new Set(readdirSync(media + 'sound'))
-const suffixes = ['Clean', 'Radio', 'Tape', 'Stereo', 'Far']
+const suffixes = ['Clean', 'Radio', 'Tape', 'Stereo', 'Bass', 'Far']
+const reverbFor = s => s === 'Clean' ? ['0.55', '24'] : s === 'Bass' ? ['0.72', '32'] : s === 'Far' ? ['0.88', '45'] : ['0.68', '28']
 assert.equal(files.size, items.length * suffixes.length)
 let seconds = 0
 for (const [, item, id] of items) {
@@ -19,7 +20,12 @@ for (const [, item, id] of items) {
     const lengths = new Set()
     for (const suffix of suffixes) {
         const name = 'RM_' + id + '_' + suffix
+        const [reverb, rmax] = reverbFor(suffix)
         assert.ok(text.includes('sound ' + name + '\n') && text.includes('file = media/sound/' + name + '.ogg,'))
+        const blockStart = text.indexOf('sound ' + name + '\n')
+        const blockEnd = text.indexOf('\n    }', blockStart)
+        const block = text.slice(blockStart, blockEnd)
+        assert.ok(block.includes('reverbFactor = ' + reverb + ',') && block.includes('reverbMaxRange = ' + rmax + ','))
         assert.ok(durations.includes('RadioMagicAudioBytes["' + name + '"] = '))
         assert.ok(files.delete(name + '.ogg'))
         const data = readFileSync(media + 'sound/' + name + '.ogg')
@@ -31,7 +37,7 @@ for (const [, item, id] of items) {
         assert.equal(data[header + 10], mono ? 1 : 2)
         if (mono) assert.equal(rate, 16000)
         else if (compact && suffix === 'Clean') assert.ok(rate > 0 && rate <= 48000)
-        else assert.equal(rate, !compact ? 48000 : suffix === 'Tape' ? 24000 : suffix === 'Stereo' ? 32000 : 48000)
+        else assert.equal(rate, !compact ? 48000 : suffix === 'Tape' ? 24000 : (suffix === 'Stereo' || suffix === 'Bass') ? 32000 : 48000)
         const tail = data.lastIndexOf('OggS')
         assert.ok(data[tail + 5] & 4)
         lengths.add(Number(data.readBigUInt64LE(tail + 6)) * 48000 / rate)
