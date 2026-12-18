@@ -2,6 +2,11 @@ name: Radio Magic Studio (GPUI)
 
 on:
   workflow_dispatch:
+    inputs:
+      release_tag:
+        description: Existing tag to rebuild and sync (leave blank for a branch build)
+        required: false
+        type: string
   push:
     tags:
       - "v*"
@@ -10,7 +15,7 @@ on:
     types: [published]
 
 concurrency:
-  group: studio-${{ github.ref }}
+  group: studio-${{ inputs.release_tag || github.ref_name }}
   cancel-in-progress: false
 
 permissions:
@@ -27,6 +32,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ inputs.release_tag && format('refs/tags/{0}', inputs.release_tag) || github.sha }}
           submodules: true
 
       - name: Install Linux GPU/GUI dependencies
@@ -80,6 +86,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
+          ref: ${{ inputs.release_tag && format('refs/tags/{0}', inputs.release_tag) || github.sha }}
           submodules: true
 
       - name: Install Rust stable (MSVC)
@@ -102,8 +109,13 @@ jobs:
           Copy-Item $ff.FullName "target/native/win32/ffmpeg"
           Remove-Item -Recurse -Force ffmpeg.zip, ffmpeg_tmp
 
+      # Git Bash on windows-latest lacks unzip. Use the same verified archives on both platforms.
+      - uses: msys2/setup-msys2@v2
+        with:
+          install: curl unzip
+          msystem: MSYS
       - name: Fetch verified yt-dlp and Deno
-        shell: bash
+        shell: msys2 {0}
         run: bash studio/fetch-tools.sh win32
 
       - name: Build Windows executable
@@ -128,7 +140,7 @@ jobs:
   release:
     permissions:
       contents: write
-    if: startsWith(github.ref, 'refs/tags/')
+    if: startsWith(github.ref, 'refs/tags/') || inputs.release_tag != ''
     needs: [linux-appimage, windows-exe]
     runs-on: ubuntu-24.04
     steps:
@@ -142,9 +154,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
-          TAG: ${{ github.ref_name }}
+          TAG: ${{ inputs.release_tag || github.ref_name }}
         run: |
           set -euo pipefail
+          [[ "$TAG" =~ ^(studio-)?v[0-9][[:alnum:].+-]*$ ]]
           test -s RadioMagicStudio.AppImage
           test -s RadioMagicStudio.exe
           sha256sum RadioMagicStudio.AppImage RadioMagicStudio.exe > Studio-SHA256SUMS
