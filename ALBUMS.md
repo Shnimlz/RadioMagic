@@ -8,7 +8,7 @@ Add songs to **99.4 FM** and collectible CD loot without replacing the five demo
 
 ### 1. Try the included song
 
-Download **RadioMagic-AlbumKit-Linux.tar.gz** from Releases with an account that has access. Use Linux x86-64, Bash, Node.js 22+ and FFmpeg with libvorbis. The kit includes the DSP renderer. Open a terminal in the download directory.
+Download **RadioMagic-AlbumKit-Linux.tar.gz** from Releases. Use Linux x86-64, Bash, Node.js 22+ and FFmpeg with libvorbis. The kit includes the DSP renderer. Open a terminal in the download directory.
 
 ```bash
 tar -xzf RadioMagic-AlbumKit-Linux.tar.gz
@@ -91,7 +91,7 @@ Añade canciones a **99.4 FM** y CD al botín sin reemplazar las cinco demos. Ca
 
 ### 1. Prueba el ejemplo incluido
 
-Descarga **RadioMagic-AlbumKit-Linux.tar.gz** desde Releases con una cuenta que tenga acceso. Usa Linux x86-64, Bash, Node.js 22 o superior y FFmpeg con libvorbis. El kit incluye el procesador DSP. Abre una terminal en la carpeta de descargas.
+Descarga **RadioMagic-AlbumKit-Linux.tar.gz** desde Releases. Usa Linux x86-64, Bash, Node.js 22 o superior y FFmpeg con libvorbis. El kit incluye el procesador DSP. Abre una terminal en la carpeta de descargas.
 
 ```bash
 tar -xzf RadioMagic-AlbumKit-Linux.tar.gz

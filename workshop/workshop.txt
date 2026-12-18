@@ -30,7 +30,7 @@ description=[h2]Create your own music pack[/h2]
 description=Each song becomes a collectible CD and joins 99.4 FM. Your album loads alongside the five demos. Only the creator needs the kit.
 description=
 description=[b]1. Get the Album Kit[/b]
-description=Download RadioMagic-AlbumKit-Linux.tar.gz from [url=https://github.com/Shnimlz/RadioMagic/releases/latest]GitHub Releases[/url] (currently requires repository access). Extract it on Linux x86-64. Install Bash, Node.js 22+ and FFmpeg with libvorbis. Open a terminal inside AlbumKit. ALBUMS.md includes a complete example in English and Spanish.
+description=Download RadioMagic-AlbumKit-Linux.tar.gz from [url=https://github.com/Shnimlz/RadioMagic/releases/latest]GitHub Releases[/url]. Extract it on Linux x86-64. Install Bash, Node.js 22+ and FFmpeg with libvorbis. Open a terminal inside AlbumKit. ALBUMS.md includes a complete example in English and Spanish.
 description=
 description=[b]2. Prepare the album[/b]
 description=Copy albums/example to albums/Coast93. Replace cover.png with square artwork. Remove the sample song from your copy and put your own tracks directly in its music folder.
@@ -53,4 +53,4 @@ description=[b]Mod IDs[/b] RadioMagic / RadioMagicAnalog (optional)
 description=[b]Demo music[/b] Roomscene Lo-Fi, Galaxy Collision, Droopy Socks Blues, Rhythm Game, Sleepy Bossa. [url=https://github.com/uncle-sheepsky/duru-ai-cc0-bgm]DURU-AI · CC0 1.0[/url]
 description=[b]Voice credits[/b] Luna uses prerecorded Inworld voices Ashley and Itzel. Playback works offline.
 tags=
-visibility=private
+visibility=public

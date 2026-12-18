@@ -7,8 +7,8 @@ class Workshop {
             var folder = Path.of(dir).toAbsolutePath();
             zombie.ZomboidFileSystem.instance.setCacheDir(folder.getParent().getParent().toString());
             var item = new SteamWorkshopItem(folder.toString());
-            if (!item.readWorkshopTxt() || !"private".equals(item.getVisibility()))
-                throw new AssertionError("Expected private workshop.txt");
+            if (!item.readWorkshopTxt() || !System.getProperty("expectedVisibility", "private").equals(item.getVisibility()))
+                throw new AssertionError("Unexpected Workshop visibility");
             var preview = item.validatePreviewImage(folder.resolve("preview.png"));
             var contents = item.validateContents();
             if (preview != null || contents != null) throw new AssertionError(preview + " / " + contents);
