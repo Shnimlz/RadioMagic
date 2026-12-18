@@ -416,11 +416,14 @@ local voice = arg[2]=="ES" and "" or "EN"
 expectSound("FM_Morning1"..voice)
 door.delta=0
 local outgoing=RM.session(v)
-assert(e[outgoing.near].name=="RM_"..RadioMagicTracks[1].."_Stereo")
-tick(RadioMagicDurations[RadioMagicTracks[1]]-4100)
+local firstTrack=outgoing.track
+assert(RM.hasTrack(firstTrack) and e[outgoing.near].name=="RM_"..firstTrack.."_Stereo")
+tick(RadioMagicDurations[firstTrack]-4100)
 assert(RM.session(v)==outgoing)
 tick(100)
 local incoming=RM.session(v)
+local secondTrack=incoming.track
+assert(RM.hasTrack(secondTrack) and secondTrack~=firstTrack)
 assert(incoming.outgoing==outgoing and incoming.fadeMs==4000)
 assert(incoming.lastNear==0 and incoming.lastCabin==0)
 tick(2000)
@@ -433,7 +436,7 @@ tick(16000)
 assert(RM.session(v)==incoming and not incoming.outgoing)
 print("OK FM equal-power crossfade, layer cleanup, speech priority")
 door.delta=1
-expectSound("RM_"..RadioMagicTracks[2].."_Stereo")
+expectSound("RM_"..secondTrack.."_Stereo")
 expectSound("FM_Break1"..voice)
 assert(RM.insert(v,bag:getFirstTypeRecurse(kind)) and RM.play(v))
 tick(200)
@@ -631,6 +634,37 @@ part.radio.channel=89400
 tick(150)
 SandboxVars.RadioMagic.LowCPU=false
 print("OK low CPU automatic FM progression")
+local savedEvery=RadioMagicFM.every
+RadioMagicFM.every=0
+function ZombRand(n) return math.random(n)-1 end
+mp.data.rmProgramme=nil
+local seenCycle,prevTrack={},nil
+part.radio.channel=99400
+tick(1200)
+if RM.session(mp) and RM.session(mp).station.clip then
+    e:stopSound(RM.session(mp).near)
+    tick(150)
+    tick(1100)
+end
+for cycle=1,2 do
+    seenCycle={}
+    for step=1,#RadioMagicTracks do
+        local cur=RM.session(mp)
+        assert(cur and cur.station and not cur.station.clip)
+        assert(cur.track~=prevTrack, "FM repeated track back-to-back")
+        assert(not seenCycle[cur.track], "FM repeated track in same shuffle cycle")
+        seenCycle[cur.track]=true
+        prevTrack=cur.track
+        e:stopSound(cur.near)
+        tick(150)
+        tick(1100)
+    end
+end
+part.radio.channel=89400
+tick(150)
+ZombRand=nil
+RadioMagicFM.every=savedEvery
+print("OK FM shuffle bag covers full catalog without immediate repeats")
 local remote={owner=5,token=100,vehicle=77,track=RadioMagicTracks[1]}
 local count=#noises
 player.car=other

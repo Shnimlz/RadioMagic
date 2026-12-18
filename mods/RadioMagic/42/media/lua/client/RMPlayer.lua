@@ -398,8 +398,8 @@ Events.OnServerCommand.Add(function(module, cmd, msg)
             state.device, state.control = s.device, true
             receivers[item] = state
             local slot, day = currentSlot()
-            local index = state.clip and state.index or state.index % #RadioMagicTracks + 1
-            s.device.data.rmProgramme = {slot=slot, day=day, index=index, count=state.clip and 0 or 1}
+            local last = not state.clip and state.index or nil
+            s.device.data.rmProgramme = {slot=slot, day=day, last=last, total=#RadioMagicTracks, count=state.clip and 0 or 1}
             s.remote, s.broadcast, s.sent = nil, msg, getTimestampMs()
         elseif cmd == "stop" then RM.stop(s.device)
         elseif cmd == "alive" then s.remote.heard = getTimestampMs() end
@@ -419,10 +419,40 @@ end)
 
 -- Local receiver. Keep the programme cursor separate from the physical tray.
 RadioMagicFM = RadioMagicFM or {channel=RMAcoustics.fmChannel, singleLayer=false, crossfadeMs=4000, gapMs=850, every=2}
+
+local function randInt(n)
+    if ZombRand then return math.floor(ZombRand(n)) + 1 end
+    return math.random(n)
+end
+
+local function fillQueue(count, avoid)
+    local queue = {}
+    for i = 1, count do queue[i] = i end
+    for i = count, 2, -1 do
+        local j = randInt(i)
+        queue[i], queue[j] = queue[j], queue[i]
+    end
+    if count > 1 and avoid and queue[count] == avoid then
+        queue[count], queue[1] = queue[1], queue[count]
+    end
+    return queue
+end
+
+local function validQueue(queue, count)
+    if type(queue) ~= "table" or #queue == 0 or #queue > count then return false end
+    for i = 1, #queue do
+        local idx = queue[i]
+        if type(idx) ~= "number" or idx < 1 or idx > count or math.floor(idx) ~= idx then
+            return false
+        end
+    end
+    return true
+end
+
 local function playNext(player, state, device, cfg, outgoing)
     local data = device.data
     local legacy = player:getModData()
-    local show = data.rmProgramme or legacy.rmProgramme or {index=1, count=0}
+    local show = data.rmProgramme or legacy.rmProgramme or {count=0}
     local slot, day = currentSlot()
     local segment
     if show.day ~= day or show.slot ~= slot then
@@ -430,7 +460,12 @@ local function playNext(player, state, device, cfg, outgoing)
     elseif cfg.every > 0 and show.count >= cfg.every then
         segment = "Break"
     end
-    local index = (show.index - 1) % #RadioMagicTracks + 1
+    local count = #RadioMagicTracks
+    if show.total ~= count or not validQueue(show.queue, count) then
+        show.queue = fillQueue(count, show.last)
+        show.total = count
+    end
+    local index = show.queue[#show.queue]
     local fadeMs
     if outgoing then
         if segment or RadioMagicTracks[index] == outgoing.track then return true end
@@ -456,7 +491,8 @@ local function playNext(player, state, device, cfg, outgoing)
         show[segment] = variant
         show.day, show.slot, show.count = day, slot, 0
     else
-        show.index = state.index % #RadioMagicTracks + 1
+        table.remove(show.queue)
+        show.last = index
         show.count = show.count + 1
     end
     if legacy.rmProgramme == show then legacy.rmProgramme = nil end
