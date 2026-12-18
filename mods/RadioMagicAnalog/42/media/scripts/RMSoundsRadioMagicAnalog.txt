@@ -6,7 +6,7 @@ module Base
         is3D = true,
         clip
         {
-            file = media/sound/RM_D01_Radio.ogg,
+            file = media/sound/RM_D01_Radio.wav,
             distanceMin = 8,
             distanceMax = 45,
         }
@@ -17,7 +17,7 @@ module Base
         is3D = true,
         clip
         {
-            file = media/sound/RM_D01_RadioFar.ogg,
+            file = media/sound/RM_D01_RadioFar.wav,
             distanceMin = 8,
             distanceMax = 45,
         }
@@ -28,7 +28,7 @@ module Base
         is3D = true,
         clip
         {
-            file = media/sound/RM_D01_RadioCabin.ogg,
+            file = media/sound/RM_D01_RadioCabin.wav,
             distanceMin = 8,
             distanceMax = 45,
         }
@@ -39,7 +39,7 @@ module Base
         is3D = true,
         clip
         {
-            file = media/sound/RM_D01_Tape.ogg,
+            file = media/sound/RM_D01_Tape.wav,
             distanceMin = 8,
             distanceMax = 45,
         }
@@ -50,7 +50,7 @@ module Base
         is3D = true,
         clip
         {
-            file = media/sound/RM_D01_TapeFar.ogg,
+            file = media/sound/RM_D01_TapeFar.wav,
             distanceMin = 8,
             distanceMax = 45,
         }
@@ -61,7 +61,7 @@ module Base
         is3D = true,
         clip
         {
-            file = media/sound/RM_D01_TapeCabin.ogg,
+            file = media/sound/RM_D01_TapeCabin.wav,
             distanceMin = 8,
             distanceMax = 45,
         }
@@ -72,7 +72,7 @@ module Base
         is3D = true,
         clip
         {
-            file = media/sound/RM_D01_Stereo.ogg,
+            file = media/sound/RM_D01_Stereo.wav,
             distanceMin = 8,
             distanceMax = 45,
         }
@@ -83,7 +83,7 @@ module Base
         is3D = true,
         clip
         {
-            file = media/sound/RM_D01_StereoFar.ogg,
+            file = media/sound/RM_D01_StereoFar.wav,
             distanceMin = 8,
             distanceMax = 45,
         }
@@ -94,7 +94,7 @@ module Base
         is3D = true,
         clip
         {
-            file = media/sound/RM_D01_StereoCabin.ogg,
+            file = media/sound/RM_D01_StereoCabin.wav,
             distanceMin = 8,
             distanceMax = 45,
         }
@@ -105,7 +105,7 @@ module Base
         is3D = true,
         clip
         {
-            file = media/sound/RM_D02_Radio.ogg,
+            file = media/sound/RM_D02_Radio.wav,
             distanceMin = 8,
             distanceMax = 45,
         }
@@ -116,7 +116,7 @@ module Base
         is3D = true,
         clip
         {
-            file = media/sound/RM_D02_RadioFar.ogg,
+            file = media/sound/RM_D02_RadioFar.wav,
             distanceMin = 8,
             distanceMax = 45,
         }
@@ -127,7 +127,7 @@ module Base
         is3D = true,
         clip
         {
-            file = media/sound/RM_D02_RadioCabin.ogg,
+            file = media/sound/RM_D02_RadioCabin.wav,
             distanceMin = 8,
             distanceMax = 45,
         }
@@ -138,7 +138,7 @@ module Base
         is3D = true,
         clip
         {
-            file = media/sound/RM_D02_Tape.ogg,
+            file = media/sound/RM_D02_Tape.wav,
             distanceMin = 8,
             distanceMax = 45,
         }
@@ -149,7 +149,7 @@ module Base
         is3D = true,
         clip
         {
-            file = media/sound/RM_D02_TapeFar.ogg,
+            file = media/sound/RM_D02_TapeFar.wav,
             distanceMin = 8,
             distanceMax = 45,
         }
@@ -160,7 +160,7 @@ module Base
         is3D = true,
         clip
         {
-            file = media/sound/RM_D02_TapeCabin.ogg,
+            file = media/sound/RM_D02_TapeCabin.wav,
             distanceMin = 8,
             distanceMax = 45,
         }
@@ -171,7 +171,7 @@ module Base
         is3D = true,
         clip
         {
-            file = media/sound/RM_D02_Stereo.ogg,
+            file = media/sound/RM_D02_Stereo.wav,
             distanceMin = 8,
             distanceMax = 45,
         }
@@ -182,7 +182,7 @@ module Base
         is3D = true,
         clip
         {
-            file = media/sound/RM_D02_StereoFar.ogg,
+            file = media/sound/RM_D02_StereoFar.wav,
             distanceMin = 8,
             distanceMax = 45,
         }
@@ -193,7 +193,7 @@ module Base
         is3D = true,
         clip
         {
-            file = media/sound/RM_D02_StereoCabin.ogg,
+            file = media/sound/RM_D02_StereoCabin.wav,
             distanceMin = 8,
             distanceMax = 45,
         }
@@ -204,7 +204,7 @@ module Base
         is3D = true,
         clip
         {
-            file = media/sound/RM_D03_Radio.ogg,
+            file = media/sound/RM_D03_Radio.wav,
             distanceMin = 8,
             distanceMax = 45,
         }
@@ -215,7 +215,7 @@ module Base
         is3D = true,
         clip
         {
-            file = media/sound/RM_D03_RadioFar.ogg,
+            file = media/sound/RM_D03_RadioFar.wav,
             distanceMin = 8,
             distanceMax = 45,
         }
@@ -226,7 +226,7 @@ module Base
         is3D = true,
         clip
         {
-            file = media/sound/RM_D03_RadioCabin.ogg,
+            file = media/sound/RM_D03_RadioCabin.wav,
             distanceMin = 8,
             distanceMax = 45,
         }
@@ -237,7 +237,7 @@ module Base
         is3D = true,
         clip
         {
-            file = media/sound/RM_D03_Tape.ogg,
+            file = media/sound/RM_D03_Tape.wav,
             distanceMin = 8,
             distanceMax = 45,
         }
@@ -248,7 +248,7 @@ module Base
         is3D = true,
         clip
         {
-            file = media/sound/RM_D03_TapeFar.ogg,
+            file = media/sound/RM_D03_TapeFar.wav,
             distanceMin = 8,
             distanceMax = 45,
         }
@@ -259,7 +259,7 @@ module Base
         is3D = true,
         clip
         {
-            file = media/sound/RM_D03_TapeCabin.ogg,
+            file = media/sound/RM_D03_TapeCabin.wav,
             distanceMin = 8,
             distanceMax = 45,
         }
@@ -270,7 +270,7 @@ module Base
         is3D = true,
         clip
         {
-            file = media/sound/RM_D03_Stereo.ogg,
+            file = media/sound/RM_D03_Stereo.wav,
             distanceMin = 8,
             distanceMax = 45,
         }
@@ -281,7 +281,7 @@ module Base
         is3D = true,
         clip
         {
-            file = media/sound/RM_D03_StereoFar.ogg,
+            file = media/sound/RM_D03_StereoFar.wav,
             distanceMin = 8,
             distanceMax = 45,
         }
@@ -292,7 +292,7 @@ module Base
         is3D = true,
         clip
         {
-            file = media/sound/RM_D03_StereoCabin.ogg,
+            file = media/sound/RM_D03_StereoCabin.wav,
             distanceMin = 8,
             distanceMax = 45,
         }
@@ -303,7 +303,7 @@ module Base
         is3D = true,
         clip
         {
-            file = media/sound/RM_D04_Radio.ogg,
+            file = media/sound/RM_D04_Radio.wav,
             distanceMin = 8,
             distanceMax = 45,
         }
@@ -314,7 +314,7 @@ module Base
         is3D = true,
         clip
         {
-            file = media/sound/RM_D04_RadioFar.ogg,
+            file = media/sound/RM_D04_RadioFar.wav,
             distanceMin = 8,
             distanceMax = 45,
         }
@@ -325,7 +325,7 @@ module Base
         is3D = true,
         clip
         {
-            file = media/sound/RM_D04_RadioCabin.ogg,
+            file = media/sound/RM_D04_RadioCabin.wav,
             distanceMin = 8,
             distanceMax = 45,
         }
@@ -336,7 +336,7 @@ module Base
         is3D = true,
         clip
         {
-            file = media/sound/RM_D04_Tape.ogg,
+            file = media/sound/RM_D04_Tape.wav,
             distanceMin = 8,
             distanceMax = 45,
         }
@@ -347,7 +347,7 @@ module Base
         is3D = true,
         clip
         {
-            file = media/sound/RM_D04_TapeFar.ogg,
+            file = media/sound/RM_D04_TapeFar.wav,
             distanceMin = 8,
             distanceMax = 45,
         }
@@ -358,7 +358,7 @@ module Base
         is3D = true,
         clip
         {
-            file = media/sound/RM_D04_TapeCabin.ogg,
+            file = media/sound/RM_D04_TapeCabin.wav,
             distanceMin = 8,
             distanceMax = 45,
         }
@@ -369,7 +369,7 @@ module Base
         is3D = true,
         clip
         {
-            file = media/sound/RM_D04_Stereo.ogg,
+            file = media/sound/RM_D04_Stereo.wav,
             distanceMin = 8,
             distanceMax = 45,
         }
@@ -380,7 +380,7 @@ module Base
         is3D = true,
         clip
         {
-            file = media/sound/RM_D04_StereoFar.ogg,
+            file = media/sound/RM_D04_StereoFar.wav,
             distanceMin = 8,
             distanceMax = 45,
         }
@@ -391,7 +391,7 @@ module Base
         is3D = true,
         clip
         {
-            file = media/sound/RM_D04_StereoCabin.ogg,
+            file = media/sound/RM_D04_StereoCabin.wav,
             distanceMin = 8,
             distanceMax = 45,
         }
@@ -402,7 +402,7 @@ module Base
         is3D = true,
         clip
         {
-            file = media/sound/RM_D05_Radio.ogg,
+            file = media/sound/RM_D05_Radio.wav,
             distanceMin = 8,
             distanceMax = 45,
         }
@@ -413,7 +413,7 @@ module Base
         is3D = true,
         clip
         {
-            file = media/sound/RM_D05_RadioFar.ogg,
+            file = media/sound/RM_D05_RadioFar.wav,
             distanceMin = 8,
             distanceMax = 45,
         }
@@ -424,7 +424,7 @@ module Base
         is3D = true,
         clip
         {
-            file = media/sound/RM_D05_RadioCabin.ogg,
+            file = media/sound/RM_D05_RadioCabin.wav,
             distanceMin = 8,
             distanceMax = 45,
         }
@@ -435,7 +435,7 @@ module Base
         is3D = true,
         clip
         {
-            file = media/sound/RM_D05_Tape.ogg,
+            file = media/sound/RM_D05_Tape.wav,
             distanceMin = 8,
             distanceMax = 45,
         }
@@ -446,7 +446,7 @@ module Base
         is3D = true,
         clip
         {
-            file = media/sound/RM_D05_TapeFar.ogg,
+            file = media/sound/RM_D05_TapeFar.wav,
             distanceMin = 8,
             distanceMax = 45,
         }
@@ -457,7 +457,7 @@ module Base
         is3D = true,
         clip
         {
-            file = media/sound/RM_D05_TapeCabin.ogg,
+            file = media/sound/RM_D05_TapeCabin.wav,
             distanceMin = 8,
             distanceMax = 45,
         }
@@ -468,7 +468,7 @@ module Base
         is3D = true,
         clip
         {
-            file = media/sound/RM_D05_Stereo.ogg,
+            file = media/sound/RM_D05_Stereo.wav,
             distanceMin = 8,
             distanceMax = 45,
         }
@@ -479,7 +479,7 @@ module Base
         is3D = true,
         clip
         {
-            file = media/sound/RM_D05_StereoFar.ogg,
+            file = media/sound/RM_D05_StereoFar.wav,
             distanceMin = 8,
             distanceMax = 45,
         }
@@ -490,7 +490,7 @@ module Base
         is3D = true,
         clip
         {
-            file = media/sound/RM_D05_StereoCabin.ogg,
+            file = media/sound/RM_D05_StereoCabin.wav,
             distanceMin = 8,
             distanceMax = 45,
         }

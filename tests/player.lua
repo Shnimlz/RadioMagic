@@ -634,6 +634,23 @@ part.radio.channel=89400
 tick(150)
 SandboxVars.RadioMagic.LowCPU=false
 print("OK low CPU automatic FM progression")
+-- Transfer the same broadcast to a second simulated client. Lose all
+-- local programme data first so the receiver must reconstruct the bag.
+local function handoff()
+    local msg=messages[#messages].msg
+    local expected=mp.data.rmProgramme
+    assert(msg.seed and msg.left==#expected.queue and msg.played==expected.count)
+    assert(msg.queue==nil)
+    msg.owner=5
+    RM.stop(mp)
+    mp.data.rmProgramme=nil
+    hooks.OnServerCommand("RadioMagic","start",msg)
+    hooks.OnServerCommand("RadioMagic","takeover",msg)
+    local resumed=mp.data.rmProgramme
+    assert(resumed and resumed.seed==expected.seed and resumed.count==expected.count)
+    assert(#resumed.queue==#expected.queue)
+    for i,id in ipairs(expected.queue) do assert(resumed.queue[i]==id) end
+end
 local savedEvery=RadioMagicFM.every
 RadioMagicFM.every=0
 function ZombRand(n) return math.random(n)-1 end
@@ -642,6 +659,7 @@ local seenCycle,prevTrack={},nil
 part.radio.channel=99400
 tick(1200)
 if RM.session(mp) and RM.session(mp).station.clip then
+    handoff()
     e:stopSound(RM.session(mp).near)
     tick(150)
     tick(1100)
@@ -655,6 +673,8 @@ for cycle=1,2 do
         assert(not seenCycle[cur.track], "FM repeated track in same shuffle cycle")
         seenCycle[cur.track]=true
         prevTrack=cur.track
+        handoff()
+        cur=RM.session(mp)
         e:stopSound(cur.near)
         tick(150)
         tick(1100)
@@ -848,7 +868,9 @@ local baseCount=#delivered
 command("start",second,distant)
 assert(#delivered==baseCount)
 nearby.x=car.x+3
+firstSong.seed,firstSong.left,firstSong.played,firstSong.avoid=12345,2,3,1
 command("start",firstSong)
+assert(delivered[#delivered].msg.seed==nil)
 assert(delivered[#delivered].to==nearby)
 player.car=nil
 player.x=100
@@ -862,6 +884,8 @@ assert(#delivered==baseCount+1)
 checkAfter(1100)
 assert(delivered[#delivered-1].cmd=="idle" and delivered[#delivered-1].to==player)
 assert(delivered[#delivered].cmd=="takeover" and delivered[#delivered].to==nearby)
+local cursor=delivered[#delivered].msg
+assert(cursor.seed==12345 and cursor.left==2 and cursor.played==3 and cursor.avoid==1)
 command("stop",firstSong,nearby)
 command("start",firstSong,nearby)
 nearby.x=100

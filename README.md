@@ -29,7 +29,7 @@ Tune a car radio to **99.4 MHz** and take a walk around it. Open a door, move be
 
 Use matching mods, pack versions, track IDs and overrides on every client and the server. Server Sandbox settings control the preset and zombie attraction. The driver starts vehicle FM, or a passenger can start it in an empty driver seat. Keep your CD in your inventory while playing it in multiplayer.
 
-Vehicle audio is shared within listening range, up to 35 tiles at full volume. The server checks the current audience once per second. After three seconds out of range, a listener can be released. A nearby listener can take over FM. Closing an audio session leaves the physical power switch under game control. Inventory and placed radios play locally.
+Vehicle audio is shared within listening range, up to 35 tiles at full volume. The server checks the current audience once per second. After three seconds out of range, a listener can be released. A nearby listener can take over FM without reshuffling the remaining songs. Keep the same pack load order on every client. Closing an audio session leaves the physical power switch under game control. Inventory and placed radios play locally.
 
 Late arrivals wait for the next segment. The car must be loaded at the start. Playback timing can differ between clients. Live multiplayer performance still needs verification. Loading several audio layers can cause a hitch. To reduce FM layers set `singleLayer=true` in `RMPlayer.lua`. Set `crossfadeMs=0` to disable overlaps.
 
@@ -144,7 +144,7 @@ Requisitos de construcción: Node.js 22+, Bash, FFmpeg con libvorbis, rustup sta
 
     ./build.sh
 
-Usa IDs alfanuméricos únicos y estables. Evita comillas dobles, barras inversas y caracteres de control en los títulos. Conserva todas las pistas que quieras mantener. El generador reemplaza el catálogo y los OGG RM_*. Para preparar una copia personal fuera del paquete distribuible, parte de una copia completa de mods y usa otra biblioteca:
+Usa IDs alfanuméricos únicos y estables. Evita comillas dobles, barras inversas y caracteres de control en los títulos. Conserva todas las pistas que quieras mantener. El generador reemplaza el catálogo y los archivos de audio RM_*. Para preparar una copia personal fuera del paquete distribuible, parte de una copia completa de mods y usa otra biblioteca:
 
     mkdir -p target/private
     cp -R mods target/private/
@@ -164,6 +164,10 @@ La simulación usa Lua 5.4 o posterior y los scripts de PZ instalados. Kahlua co
 El [Album Kit y las herramientas](LICENSE-MIT) conservan la licencia MIT. Las cinco demos son de [DURU-AI bajo CC0 1.0](https://github.com/uncle-sheepsky/duru-ai-cc0-bgm). axAudio y los recursos del juego conservan sus propias condiciones.
 
 ## Low CPU audio / Audio ligero
+
+The five built-in tracks use 16-bit PCM WAV to reduce first-play pauses. Both modules together need about 800 MiB installed. Third-party OGG packs can still pause on first play. Update the server and clients together and keep the same pack order so an FM handover preserves the remaining shuffled tracks.
+
+Las cinco demos usan WAV PCM de 16 bits para reducir las pausas de la primera reproducción. Ambos módulos ocupan unos 800 MiB instalados. Los packs externos en OGG aún pueden provocar pausas. Actualiza el servidor y los clientes juntos y conserva el orden de los packs para mantener la cola aleatoria durante el relevo de FM.
 
 **Enabled by default.** One layer per source keeps distance and isolation
 while fixing the filter at track start and disabling FM crossfades. Disable

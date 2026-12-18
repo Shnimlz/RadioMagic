@@ -270,7 +270,7 @@ function RM.mode(d)
     return RadioMagicPreset and RadioMagicPreset(d.car) or original
 end
 
-local function play(d, remote, station, outgoing, fadeMs)
+local function play(d, remote, station, outgoing, fadeMs, programme)
     local track = station and RadioMagicTracks[station.index] or d.data.rmCD
     if not track or not RM.hasTrack(track) or (not remote and not station and not RM.access(d)) then return false end
     if not outgoing and sessions[d.item] and (remote or sessions[d.item].remote) then return false end
@@ -334,11 +334,20 @@ local function play(d, remote, station, outgoing, fadeMs)
         s.sent = getTimestampMs()
         s.broadcast = {vehicle=d.car:getId(), track=track, token=s.sent,
             fm=station ~= nil, clip=station and station.clip}
+        -- Send only the cursor after this segment, never the whole playlist.
+        if programme then
+            s.broadcast.seed = programme.seed
+            s.broadcast.avoid = programme.avoid
+            s.broadcast.left = #programme.queue - (station.clip and 0 or 1)
+            s.broadcast.played = station.clip and 0 or programme.count + 1
+        end
         if outgoing and outgoing.broadcast then
             s.broadcast.previous = outgoing.broadcast.token
             s.broadcast.fadeMs = fadeMs
         end
         sendClientCommand(d.player, "RadioMagic", "start", s.broadcast)
+        -- Heartbeats and stop messages only identify the active session.
+        s.broadcast = {vehicle=s.broadcast.vehicle, token=s.broadcast.token}
     end
     updateMix(s)
     return true
@@ -359,6 +368,40 @@ local function currentSlot()
     elseif hour >= 15 and hour < 20 then slot = "Afternoon" end
     local start = clock:getWorldAgeHours() - ((hour + 18) % 24)
     return slot, math.floor(start + 0.5)
+end
+
+-- A reproducible Fisher-Yates bag keeps handovers constant-size. The
+-- Park-Miller product fits exactly in Kahlua's double precision numbers.
+local function fillQueue(count, avoid, seed)
+    local queue = {}
+    for i = 1, count do queue[i] = i end
+    for i = count, 2, -1 do
+        seed = (seed * 48271) % 2147483647
+        local j = (seed % i) + 1
+        queue[i], queue[j] = queue[j], queue[i]
+    end
+    if count > 1 and avoid and queue[count] == avoid then
+        queue[count], queue[1] = queue[1], queue[count]
+    end
+    return queue
+end
+
+local function resumeProgramme(msg, state)
+    local slot, day = currentSlot()
+    local total = #RadioMagicTracks
+    local show = {slot=slot, day=day, total=total, count=state.clip and 0 or 1}
+    if not state.clip then show.last = state.index end
+    -- Older servers omit the cursor. A different catalog can also fail
+    -- the current-track check. Fall back to a fresh bag in either case.
+    if msg.seed and msg.left and msg.played and msg.left <= total then
+        local queue = fillQueue(total, msg.avoid, msg.seed)
+        if queue[msg.left + (state.clip and 0 or 1)] == state.index then
+            for i = total, msg.left + 1, -1 do queue[i] = nil end
+            show.queue, show.seed, show.avoid = queue, msg.seed, msg.avoid
+            show.count = msg.played
+        end
+    end
+    return show
 end
 
 -- Only the current owner sends controls. Other clients
@@ -397,10 +440,8 @@ Events.OnServerCommand.Add(function(module, cmd, msg)
             local state = s.station
             state.device, state.control = s.device, true
             receivers[item] = state
-            local slot, day = currentSlot()
-            local last = not state.clip and state.index or nil
-            s.device.data.rmProgramme = {slot=slot, day=day, last=last, total=#RadioMagicTracks, count=state.clip and 0 or 1}
-            s.remote, s.broadcast, s.sent = nil, msg, getTimestampMs()
+            s.device.data.rmProgramme = resumeProgramme(msg, state)
+            s.remote, s.broadcast, s.sent = nil, {vehicle=msg.vehicle, token=msg.token}, getTimestampMs()
         elseif cmd == "stop" then RM.stop(s.device)
         elseif cmd == "alive" then s.remote.heard = getTimestampMs() end
     elseif cmd == "idle" and s and s.broadcast and s.broadcast.token == msg.token then
@@ -419,24 +460,6 @@ end)
 
 -- Local receiver. Keep the programme cursor separate from the physical tray.
 RadioMagicFM = RadioMagicFM or {channel=RMAcoustics.fmChannel, singleLayer=false, crossfadeMs=4000, gapMs=850, every=2}
-
-local function randInt(n)
-    if ZombRand then return math.floor(ZombRand(n)) + 1 end
-    return math.random(n)
-end
-
-local function fillQueue(count, avoid)
-    local queue = {}
-    for i = 1, count do queue[i] = i end
-    for i = count, 2, -1 do
-        local j = randInt(i)
-        queue[i], queue[j] = queue[j], queue[i]
-    end
-    if count > 1 and avoid and queue[count] == avoid then
-        queue[count], queue[1] = queue[1], queue[count]
-    end
-    return queue
-end
 
 local function validQueue(queue, count)
     if type(queue) ~= "table" or #queue == 0 or #queue > count then return false end
@@ -461,8 +484,10 @@ local function playNext(player, state, device, cfg, outgoing)
         segment = "Break"
     end
     local count = #RadioMagicTracks
-    if show.total ~= count or not validQueue(show.queue, count) then
-        show.queue = fillQueue(count, show.last)
+    if show.total ~= count or not show.seed or not validQueue(show.queue, count) then
+        show.seed = ZombRand and (math.floor(ZombRand(1000000000)) + 1) or math.random(1000000000)
+        show.avoid = show.last
+        show.queue = fillQueue(count, show.avoid, show.seed)
         show.total = count
     end
     local index = show.queue[#show.queue]
@@ -483,7 +508,7 @@ local function playNext(player, state, device, cfg, outgoing)
         variant = show[segment] == 1 and 2 or 1
         state.clip = "FM_" .. segment .. (variant == 1 and "1" or "2")
     end
-    if not play(device, nil, state, outgoing, fadeMs) then
+    if not play(device, nil, state, outgoing, fadeMs, show) then
         if outgoing then outgoing.duration = nil end
         return false
     end

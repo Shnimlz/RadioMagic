@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 export LC_ALL=C
-cargo +stable build --locked
+cargo +stable build --release --locked
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 base=RadioMagic/42/media
@@ -62,10 +62,18 @@ ITEM
             Clean) dir=$base; cp "$work/raw" "$work/render" ;;
             *Far) mv "$work/far" "$work/render" ;;
             *Cabin) mv "$work/cabin" "$work/render" ;;
-            *) target/debug/radio-magic "$mode" "$work/far" "$work/cabin" < "$work/raw" > "$work/render" ;;
+            *) target/release/radio-magic "$mode" "$work/far" "$work/cabin" < "$work/raw" > "$work/render" ;;
         esac
         cmp <(wc -c < "$work/raw") <(wc -c < "$work/render")
-        ffmpeg -v error -f f32le -ar 48000 -ac 2 -i "$work/render" -c:a libvorbis -q:a 5 "$work/$dir/sound/$sound.ogg"
+        # FMOD decodes a sample synchronously on first play. Ship PCM for the
+        # five demos. Identical L/R channels only need one stored channel.
+        rate=48000 channels=2
+        case "$mode" in
+            Radio*|*Far) rate=16000 channels=1 ;;
+            Tape*) rate=32000 ;;
+            Stereo*) rate=44100 ;;
+        esac
+        ffmpeg -v error -f f32le -ar 48000 -ac 2 -i "$work/render" -ar "$rate" -ac "$channels" -c:a pcm_s16le "$work/$dir/sound/$sound.wav"
         cat >> "$work/$dir/scripts/RMSounds${dir%%/*}.txt" <<SOUND
     sound $sound
     {
@@ -73,7 +81,7 @@ ITEM
         is3D = true,
         clip
         {
-            file = media/sound/$sound.ogg,
+            file = media/sound/$sound.wav,
             distanceMin = 8,
             distanceMax = 45,
         }
@@ -86,7 +94,7 @@ node tools/durations.mjs "$work/$base" RMBase
 for file in "$items" "$tracks" "$names"/*/*.json "$work"/*/42/media/scripts/RMSounds*.txt; do echo '}' >> "$file"; done
 for dir in "$base" "$analog"; do
     mkdir -p "$out/$dir"
-    rm -f "$out/$dir"/sound/RM_*.ogg
+    rm -f "$out/$dir"/sound/RM_*.{ogg,wav}
     cp -R "$work/$dir/." "$out/$dir/"
 done
 if [[ $out != mods ]]; then tools/sync-private.sh "$out"; fi

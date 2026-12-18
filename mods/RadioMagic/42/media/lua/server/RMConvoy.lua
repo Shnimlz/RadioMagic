@@ -162,7 +162,12 @@ local function hasAudience(entry, now, volume)
                 entry.away[entry.player] = nil
                 entry.player, entry.last = p, now
                 table.remove(entry.listeners, i)
-                sendServerCommand(p, "RadioMagic", "takeover", entry.msg)
+                local msg = entry.msg
+                sendServerCommand(p, "RadioMagic", "takeover", {
+                    vehicle=msg.vehicle, token=msg.token, owner=msg.owner, fm=true,
+                    track=msg.track, clip=msg.clip, seed=entry.seed, avoid=entry.avoid,
+                    left=entry.left, played=entry.played
+                })
                 return true
             end
         end
@@ -215,7 +220,7 @@ for _,part in ipairs({"Morning", "Noon", "Afternoon", "Night", "Break"}) do
     clips["FM_" .. part .. "2"] = true
 end
 
-local function start(p, id, track, token, now, fm, clip, previous, fadeMs)
+local function start(p, id, track, token, now, fm, clip, previous, fadeMs, cursor)
     if clip ~= nil and (not fm or not clips[clip]) then return false end
     if not isKnownTrack(track) then return false end
     local old = active[id]
@@ -247,6 +252,15 @@ local function start(p, id, track, token, now, fm, clip, previous, fadeMs)
         msg={vehicle=id, track=track, fm=fm, clip=clip, owner=p:getOnlineID(), token=token}}
     local data = valid(entry)
     if not data then return false end
+    -- Keep validated numbers server-side. Only the next owner needs them.
+    if fm and finiteInt(cursor.seed) and cursor.seed >= 1 and cursor.seed <= 1000000000
+        and finiteInt(cursor.left) and cursor.left >= 0 and cursor.left <= #RadioMagicTracks
+        and finiteInt32(cursor.played) and cursor.played >= 0
+        and (cursor.avoid == nil or (finiteInt(cursor.avoid) and cursor.avoid >= 1
+            and cursor.avoid <= #RadioMagicTracks)) then
+        entry.seed, entry.avoid = cursor.seed, cursor.avoid
+        entry.left, entry.played = cursor.left, cursor.played
+    end
     entry.fadeUntil = now
     if old then
         entry.msg.previous, entry.msg.fadeMs = previous, fadeMs
@@ -301,7 +315,7 @@ Events.OnClientCommand.Add(function(module, cmd, p, args)
         local vs = vehicleBucket(id, now)
         if not takeToken(vs, "start", "startAt", VEHICLE_START_BURST, VEHICLE_START_RATE, now) then return end
         if not takeToken(globalState, "start", "startAt", GLOBAL_START_BURST, GLOBAL_START_RATE, now) then return end
-        if not start(p, id, args.track, token, now, args.fm == true, args.clip, args.previous, args.fadeMs) then
+        if not start(p, id, args.track, token, now, args.fm == true, args.clip, args.previous, args.fadeMs, args) then
             sendReject(p, ps, module, id, token, now)
         end
     elseif entry and entry.player == p and entry.msg.token == token then

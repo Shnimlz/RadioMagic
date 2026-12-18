@@ -6,7 +6,7 @@ module Base
         is3D = true,
         clip
         {
-            file = media/sound/RM_D01_Clean.ogg,
+            file = media/sound/RM_D01_Clean.wav,
             distanceMin = 8,
             distanceMax = 45,
         }
@@ -17,7 +17,7 @@ module Base
         is3D = true,
         clip
         {
-            file = media/sound/RM_D02_Clean.ogg,
+            file = media/sound/RM_D02_Clean.wav,
             distanceMin = 8,
             distanceMax = 45,
         }
@@ -28,7 +28,7 @@ module Base
         is3D = true,
         clip
         {
-            file = media/sound/RM_D03_Clean.ogg,
+            file = media/sound/RM_D03_Clean.wav,
             distanceMin = 8,
             distanceMax = 45,
         }
@@ -39,7 +39,7 @@ module Base
         is3D = true,
         clip
         {
-            file = media/sound/RM_D04_Clean.ogg,
+            file = media/sound/RM_D04_Clean.wav,
             distanceMin = 8,
             distanceMax = 45,
         }
@@ -50,7 +50,7 @@ module Base
         is3D = true,
         clip
         {
-            file = media/sound/RM_D05_Clean.ogg,
+            file = media/sound/RM_D05_Clean.wav,
             distanceMin = 8,
             distanceMax = 45,
         }
