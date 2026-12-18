@@ -334,7 +334,7 @@ local function play(d, remote, station, outgoing, fadeMs)
         s.sent = getTimestampMs()
         s.broadcast = {vehicle=d.car:getId(), track=track, token=s.sent,
             fm=station ~= nil, clip=station and station.clip}
-        if outgoing then
+        if outgoing and outgoing.broadcast then
             s.broadcast.previous = outgoing.broadcast.token
             s.broadcast.fadeMs = fadeMs
         end

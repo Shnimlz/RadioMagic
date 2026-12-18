@@ -251,7 +251,7 @@ if RWMGeneral then
     RWMGeneral.rmInfoBase = RWMGeneral.rmInfoBase or RWMGeneral.setInfoLines
     function RWMGeneral:setInfoLines()
         RWMGeneral.rmInfoBase(self)
-        if self.deviceData
+        if self.deviceData and self.infoLines
             and not self.isTv and self.deviceData:getChannel() == RadioMagicFM.channel then
             for _,rowInfo in ipairs(self.infoLines) do
                 if rowInfo.prefix == getText("IGUI_RadioChannel") .. ":   "

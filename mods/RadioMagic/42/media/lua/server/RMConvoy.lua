@@ -8,6 +8,99 @@ local lastPulse = {}
 local graceMs = 3000
 local continuation = {}
 
+local STATE_TTL_MS = 60000
+local PLAYER_CMD_BURST, PLAYER_CMD_RATE = 12, 3 / 1000
+local PLAYER_START_BURST, PLAYER_START_RATE = 6, 1 / 1000
+local PLAYER_REJECT_BURST, PLAYER_REJECT_RATE = 4, 1 / 1000
+local VEHICLE_START_BURST, VEHICLE_START_RATE = 6, 1 / 1000
+local GLOBAL_CMD_BURST, GLOBAL_CMD_RATE = 300, 150 / 1000
+local GLOBAL_START_BURST, GLOBAL_START_RATE = 60, 25 / 1000
+local GLOBAL_REJECT_BURST, GLOBAL_REJECT_RATE = 40, 15 / 1000
+
+local playerState = {}
+local vehicleState = {}
+local globalState = {
+    cmd = GLOBAL_CMD_BURST, cmdAt = 0,
+    start = GLOBAL_START_BURST, startAt = 0,
+    reject = GLOBAL_REJECT_BURST, rejectAt = 0,
+}
+
+local knownTracks, knownSource, knownCount = {}, nil, -1
+
+local function finiteNumber(v)
+    return type(v) == "number" and v == v and v ~= math.huge and v ~= -math.huge
+end
+
+local function finiteInt(v)
+    return finiteNumber(v) and math.floor(v) == v and v >= -9007199254740991 and v <= 9007199254740991
+end
+
+local function finiteInt32(v)
+    return finiteNumber(v) and math.floor(v) == v and v >= -2147483648 and v <= 2147483647
+end
+
+local function isKnownTrack(track)
+    if type(track) ~= "string" then return false end
+    local total = #RadioMagicTracks
+    if knownSource ~= RadioMagicTracks or total ~= knownCount then
+        knownTracks = {}
+        for _, key in ipairs(RadioMagicTracks) do
+            knownTracks[key] = true
+        end
+        knownSource = RadioMagicTracks
+        knownCount = total
+    end
+    return knownTracks[track] == true
+end
+
+local function takeToken(state, tokensKey, updatedKey, cap, ratePerMs, now)
+    local elapsed = now - state[updatedKey]
+    local tokens = state[tokensKey]
+    if elapsed > 0 then
+        tokens = math.min(cap, tokens + elapsed * ratePerMs)
+    end
+    state[updatedKey] = now
+    if tokens < 1 then
+        state[tokensKey] = tokens
+        return false
+    end
+    state[tokensKey] = tokens - 1
+    return true
+end
+
+local function playerBucket(pid, now)
+    local ps = playerState[pid]
+    if not ps then
+        ps = {
+            cmd = PLAYER_CMD_BURST, cmdAt = now,
+            start = PLAYER_START_BURST, startAt = now,
+            reject = PLAYER_REJECT_BURST, rejectAt = now,
+            seen = now,
+        }
+        playerState[pid] = ps
+    else
+        ps.seen = now
+    end
+    return ps
+end
+
+local function vehicleBucket(vid, now)
+    local vs = vehicleState[vid]
+    if not vs then
+        vs = { start = VEHICLE_START_BURST, startAt = now, seen = now }
+        vehicleState[vid] = vs
+    else
+        vs.seen = now
+    end
+    return vs
+end
+
+local function sendReject(p, ps, module, id, token, now)
+    if not takeToken(ps, "reject", "rejectAt", PLAYER_REJECT_BURST, PLAYER_REJECT_RATE, now) then return end
+    if not takeToken(globalState, "reject", "rejectAt", GLOBAL_REJECT_BURST, GLOBAL_REJECT_RATE, now) then return end
+    sendServerCommand(p, module, "reject", {vehicle=id, token=token})
+end
+
 local function audible(player, car, radius)
     if radius <= 0 or player:isDead() then return false end
     if player:getVehicle() == car then return true end
@@ -107,6 +200,7 @@ end
 
 local function start(p, id, track, token, now, fm, clip, previous, fadeMs)
     if clip ~= nil and (not fm or not clips[clip]) then return false end
+    if not isKnownTrack(track) then return false end
     local old = active[id]
     local car = p:getVehicle()
     if not car or id ~= car:getId() then
@@ -119,6 +213,9 @@ local function start(p, id, track, token, now, fm, clip, previous, fadeMs)
         local radio = part and part:getDeviceData()
         if not radio or part:getInventoryItem() ~= permit.unit
             or not audible(p, car, RMAcoustics.reach(radio:getDeviceVolume())) then return false end
+    elseif fm and not old and not continuation[id] and car.getDriver then
+        local driver = car:getDriver()
+        if driver and driver ~= p then return false end
     end
     if old then
         if not fm or clip or not old.msg.fm or old.msg.clip or old.player ~= p
@@ -129,9 +226,6 @@ local function start(p, id, track, token, now, fm, clip, previous, fadeMs)
     local part = car:getPartById("Radio")
     local unit = part and part:getInventoryItem()
     if not unit then return false end
-    local known = false
-    for _,key in ipairs(RadioMagicTracks) do if key == track then known = true break end end
-    if not known then return false end
     local entry = {car=car, unit=unit, player=p, last=now, listeners={}, away={},
         msg={vehicle=id, track=track, fm=fm, clip=clip, owner=p:getOnlineID(), token=token}}
     local data = valid(entry)
@@ -145,10 +239,12 @@ local function start(p, id, track, token, now, fm, clip, previous, fadeMs)
     local volume = data:getDeviceVolume()
     local radius = RMAcoustics.reach(volume)
     local players = getOnlinePlayers()
-    for i=0,players:size()-1 do
-        local other = players:get(i)
-        if other ~= p and audible(other, car, radius) then
-            table.insert(entry.listeners, other)
+    if players then
+        for i=0,players:size()-1 do
+            local other = players:get(i)
+            if other ~= p and audible(other, car, radius) then
+                table.insert(entry.listeners, other)
+            end
         end
     end
     continuation[id] = nil
@@ -160,15 +256,36 @@ local function start(p, id, track, token, now, fm, clip, previous, fadeMs)
 end
 
 Events.OnClientCommand.Add(function(module, cmd, p, args)
-    if module ~= "RadioMagic" or not p or type(args) ~= "table" then return end
+    if module ~= "RadioMagic" or not p or type(cmd) ~= "string" or type(args) ~= "table" then return end
+    if cmd ~= "start" and cmd ~= "stop" and cmd ~= "alive" then return end
     local id, token = args.vehicle, args.token
-    if type(id) ~= "number" or type(token) ~= "number" then return end
+    if not finiteInt32(id) or not finiteInt(token) then return end
+    local pid = p:getOnlineID()
+    if not finiteInt32(pid) or getPlayerByOnlineID(pid) ~= p then return end
+    if cmd == "start" then
+        if type(args.track) ~= "string" or #args.track == 0 or #args.track > 128 then return end
+        if args.fm ~= nil and type(args.fm) ~= "boolean" then return end
+        if args.clip ~= nil and (type(args.clip) ~= "string" or #args.clip > 64) then return end
+        if args.previous ~= nil and not finiteInt(args.previous) then return end
+        if args.fadeMs ~= nil and not finiteNumber(args.fadeMs) then return end
+    end
     local now = getTimestampMs()
+    local ps = playerBucket(pid, now)
+    if not takeToken(ps, "cmd", "cmdAt", PLAYER_CMD_BURST, PLAYER_CMD_RATE, now) then return end
     local entry = active[id]
     if cmd == "start" then
         if entry and entry.player == p and entry.msg.token == token then return end
+        if not takeToken(ps, "start", "startAt", PLAYER_START_BURST, PLAYER_START_RATE, now) then return end
+        if not takeToken(globalState, "cmd", "cmdAt", GLOBAL_CMD_BURST, GLOBAL_CMD_RATE, now) then return end
+        if not getVehicleById(id) then
+            sendReject(p, ps, module, id, token, now)
+            return
+        end
+        local vs = vehicleBucket(id, now)
+        if not takeToken(vs, "start", "startAt", VEHICLE_START_BURST, VEHICLE_START_RATE, now) then return end
+        if not takeToken(globalState, "start", "startAt", GLOBAL_START_BURST, GLOBAL_START_RATE, now) then return end
         if not start(p, id, args.track, token, now, args.fm == true, args.clip, args.previous, args.fadeMs) then
-            sendServerCommand(p, module, "reject", {vehicle=id, token=token})
+            sendReject(p, ps, module, id, token, now)
         end
     elseif entry and entry.player == p and entry.msg.token == token then
         if cmd == "stop" then
@@ -178,11 +295,13 @@ Events.OnClientCommand.Add(function(module, cmd, p, args)
             end
             finish(id)
         elseif cmd == "alive" and now-entry.last >= 1000 then
+            if not takeToken(globalState, "cmd", "cmdAt", GLOBAL_CMD_BURST, GLOBAL_CMD_RATE, now) then return end
             entry.last = now
             announce(entry, "alive")
         end
     elseif cmd == "alive" then
-        sendServerCommand(p, module, "reject", {vehicle=id, token=token})
+        if not takeToken(globalState, "cmd", "cmdAt", GLOBAL_CMD_BURST, GLOBAL_CMD_RATE, now) then return end
+        sendReject(p, ps, module, id, token, now)
     end
 end)
 
@@ -195,6 +314,12 @@ Events.OnTick.Add(function()
         if now > entry.expires then continuation[id] = nil end
     end
     for id,at in pairs(lastPulse) do if now >= at then lastPulse[id] = nil end end
+    for pid,ps in pairs(playerState) do
+        if now - ps.seen >= STATE_TTL_MS then playerState[pid] = nil end
+    end
+    for vid,vs in pairs(vehicleState) do
+        if now - vs.seen >= STATE_TTL_MS then vehicleState[vid] = nil end
+    end
     for id,entry in pairs(active) do
         local data = now-entry.last <= 12000 and valid(entry)
         local volume = data and data:getDeviceVolume()
