@@ -44,9 +44,9 @@ fn encode(
     out: &Path,
     hz: u64,
     ch: u8,
-    compact: bool,
+    quality: &str,
     frames: u64,
-) -> Result<()> {
+) -> Result<u64> {
     run(command(ff)
         .args([
             "-v", "error", "-f", "f32le", "-ar", "48000", "-ac", "2", "-i",
@@ -56,7 +56,7 @@ fn encode(
         .arg(hz.to_string())
         .arg("-ac")
         .arg(ch.to_string())
-        .args(["-c:a", "libvorbis", "-q:a", if compact { "2" } else { "5" }])
+        .args(["-c:a", "libvorbis", "-q:a", quality])
         .arg(out))?;
     let bytes = fs::read(out)?;
     let head = bytes
@@ -78,20 +78,33 @@ fn encode(
             && (length * 48000).abs_diff(frames * hz) <= 96000,
         "Duración o frecuencia incorrecta"
     );
-    Ok(())
+    Ok(length.saturating_mul(u64::from(ch)).saturating_mul(2))
 }
-fn layer(mode: &str, rate: u64, compact: bool) -> (u64, u8) {
-    if !compact {
-        return (48000, 2);
+fn layer(mode: &str, rate: u64, compact: bool) -> (u64, u8, &'static str) {
+    match mode {
+        "Radio" | "Far" => (16000, 1, if compact { "2" } else { "5" }),
+        "Tape" => {
+            if compact {
+                (24000, 2, "2")
+            } else {
+                (48000, 2, "5")
+            }
+        }
+        "Stereo" => {
+            if compact {
+                (32000, 2, "3")
+            } else {
+                (48000, 2, "5")
+            }
+        }
+        _ => {
+            if compact {
+                (rate.min(48000), 2, "3")
+            } else {
+                (48000, 2, "5")
+            }
+        }
     }
-    let hz = match mode {
-        "Clean" => rate.min(48000),
-        "RadioFar" => 16000,
-        s if s.starts_with("Radio") => 24000,
-        s if s.starts_with("Tape") => 32000,
-        _ => 48000,
-    };
-    (hz, if mode.ends_with("Far") { 1 } else { 2 })
 }
 impl Album {
     pub fn export(&self, progress: impl Fn(usize, String)) -> Result<PathBuf> {
@@ -162,15 +175,16 @@ impl Album {
             .save(root.join("preview.png"))?;
         let mut scripts = String::from("module Base\n{\n");
         let mut lua = format!("require \"RMAlbums\"\nRadioMagicRegisterAlbum(\"{id}\", {{\n");
-        let mut durations = String::from("RadioMagicDurations = RadioMagicDurations or {}\n");
+        let mut durations = String::from(
+            "RadioMagicDurations = RadioMagicDurations or {}\nRadioMagicAudioBytes = RadioMagicAudioBytes or {}\n",
+        );
         let mut names = BTreeMap::new();
         let raw = tmp.join("raw");
         let far = tmp.join("far");
-        let cabin = tmp.join("cabin");
         let near = tmp.join("near");
         for (i, (path, title)) in self.tracks.iter().enumerate() {
             let key = format!("{id}{:03}", i + 1);
-            progress(i * 10, title.clone());
+            progress(i * 5, title.clone());
             let log = run(command(&ff)
                 .args(["-protocol_whitelist", "file,pipe", "-i"])
                 .arg(path)
@@ -201,34 +215,40 @@ impl Album {
                 format!("Radio Magic CD - {title}"),
             );
             scripts.push_str(&format!("    item RMTape_{key}\n    {{\n        DisplayCategory = Entertainment,\n        ItemType = base:normal,\n        Weight = 0.1,\n        Icon = Disc,\n        WorldStaticModel = Disk,\n    }}\n"));
-            let mut count = i * 10;
+            let mut count = i * 5;
             for mode in ["Clean", "Radio", "Tape", "Stereo"] {
-                let files = if mode == "Clean" {
-                    vec![("", &raw)]
+                let files: Vec<(&str, &Path)> = if mode == "Clean" {
+                    vec![("Clean", raw.as_path())]
                 } else {
+                    let far_target = (mode == "Tape").then_some(far.as_path());
                     crate::render::process(
                         mode,
                         BufReader::new(File::open(&raw)?),
                         BufWriter::new(File::create(&near)?),
-                        &far,
-                        &cabin,
+                        far_target,
                     )
                     .map_err(|e| anyhow::anyhow!("{e}"))?;
-                    vec![("", &near), ("Far", &far), ("Cabin", &cabin)]
+                    if far_target.is_some() {
+                        vec![(mode, near.as_path()), ("Far", far.as_path())]
+                    } else {
+                        vec![(mode, near.as_path())]
+                    }
                 };
-                for (suffix, file) in files {
-                    let layer_name = format!("{mode}{suffix}");
-                    let (hz, ch) = layer(&layer_name, rate, self.compact);
+                for (layer_name, file) in files {
+                    let (hz, ch, quality) = layer(layer_name, rate, self.compact);
                     let clip = format!("RM_{key}_{layer_name}");
-                    encode(
+                    let pcm_bytes = encode(
                         &ff,
                         file,
                         &sound.join(format!("{clip}.ogg")),
                         hz,
                         ch,
-                        self.compact,
+                        quality,
                         frames,
                     )?;
+                    durations.push_str(&format!(
+                        "RadioMagicAudioBytes[\"{clip}\"] = {pcm_bytes}\n"
+                    ));
                     scripts.push_str(&format!("    sound {clip}\n    {{\n        category = RadioMagic,\n        is3D = true,\n        clip\n        {{\n            file = media/sound/{clip}.ogg,\n            distanceMin = 8,\n            distanceMax = 45,\n        }}\n    }}\n"));
                     count += 1;
                     progress(count, format!("{title} · {layer_name}"));

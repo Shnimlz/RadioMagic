@@ -27,6 +27,66 @@ local globalState = {
 
 local knownTracks, knownSource, knownCount = {}, nil, -1
 
+local srvDbg = {
+    winStart = 0,
+    winWorkMs = 0,
+    winCmds = 0,
+    rateMsPerSec = 0,
+    cmdsPerMin = 0,
+    peakMs = 0,
+    peakAt = 0,
+    lastLog = 0,
+}
+
+local function debugEnabled()
+    if getDebug then return getDebug() == true end
+    if isDebugEnabled then return isDebugEnabled() == true end
+    return false
+end
+
+local function recordServerWork(dt, now, isCmd)
+    if dt < 0 then dt = 0 end
+    if isCmd then srvDbg.winCmds = srvDbg.winCmds + 1 end
+    if srvDbg.winStart == 0 or now < srvDbg.winStart then
+        srvDbg.winStart = now
+        srvDbg.winWorkMs = dt
+    else
+        srvDbg.winWorkMs = srvDbg.winWorkMs + dt
+        local span = now - srvDbg.winStart
+        if span >= 10000 then
+            srvDbg.rateMsPerSec = srvDbg.winWorkMs * 1000 / span
+            srvDbg.cmdsPerMin = srvDbg.winCmds * 60000 / span
+            srvDbg.winStart = now
+            srvDbg.winWorkMs = 0
+            srvDbg.winCmds = 0
+        end
+    end
+    if dt >= srvDbg.peakMs or now - srvDbg.peakAt >= 30000 or now < srvDbg.peakAt then
+        srvDbg.peakMs = dt
+        srvDbg.peakAt = now
+    end
+end
+
+function RadioMagicServerStats()
+    local sessions, listeners, pBuckets, vBuckets = 0, 0, 0, 0
+    for _, entry in pairs(active) do
+        sessions = sessions + 1
+        listeners = listeners + #entry.listeners
+    end
+    for _ in pairs(playerState) do pBuckets = pBuckets + 1 end
+    for _ in pairs(vehicleState) do vBuckets = vBuckets + 1 end
+    return {
+        luaMsPerSec = srvDbg.rateMsPerSec,
+        luaCpuPct = srvDbg.rateMsPerSec / 10,
+        peakMs = srvDbg.peakMs,
+        cmdsPerMin = srvDbg.cmdsPerMin,
+        sessions = sessions,
+        listeners = listeners,
+        playerBuckets = pBuckets,
+        vehicleBuckets = vBuckets,
+    }
+end
+
 local function finiteNumber(v)
     return type(v) == "number" and v == v and v ~= math.huge and v ~= -math.huge
 end
@@ -286,8 +346,8 @@ local function start(p, id, track, token, now, fm, clip, previous, fadeMs, curso
     return true
 end
 
-Events.OnClientCommand.Add(function(module, cmd, p, args)
-    if module ~= "RadioMagic" or not p or type(cmd) ~= "string" or type(args) ~= "table" then return end
+local function handleClientCommand(cmd, p, args)
+    if not p or type(cmd) ~= "string" or type(args) ~= "table" then return end
     if cmd ~= "start" and cmd ~= "stop" and cmd ~= "alive" then return end
     local id, token = args.vehicle, args.token
     if not finiteInt32(id) or not finiteInt(token) then return end
@@ -309,14 +369,14 @@ Events.OnClientCommand.Add(function(module, cmd, p, args)
         if not takeToken(ps, "start", "startAt", PLAYER_START_BURST, PLAYER_START_RATE, now) then return end
         if not takeToken(globalState, "cmd", "cmdAt", GLOBAL_CMD_BURST, GLOBAL_CMD_RATE, now) then return end
         if not hasCarPermit(p, id, args.fm == true, now) then
-            sendReject(p, ps, module, id, token, now)
+            sendReject(p, ps, "RadioMagic", id, token, now)
             return
         end
         local vs = vehicleBucket(id, now)
         if not takeToken(vs, "start", "startAt", VEHICLE_START_BURST, VEHICLE_START_RATE, now) then return end
         if not takeToken(globalState, "start", "startAt", GLOBAL_START_BURST, GLOBAL_START_RATE, now) then return end
         if not start(p, id, args.track, token, now, args.fm == true, args.clip, args.previous, args.fadeMs, args) then
-            sendReject(p, ps, module, id, token, now)
+            sendReject(p, ps, "RadioMagic", id, token, now)
         end
     elseif entry and entry.player == p and entry.msg.token == token then
         if cmd == "stop" then
@@ -332,8 +392,20 @@ Events.OnClientCommand.Add(function(module, cmd, p, args)
         end
     elseif cmd == "alive" then
         if not takeToken(globalState, "cmd", "cmdAt", GLOBAL_CMD_BURST, GLOBAL_CMD_RATE, now) then return end
-        sendReject(p, ps, module, id, token, now)
+        sendReject(p, ps, "RadioMagic", id, token, now)
     end
+end
+
+Events.OnClientCommand.Add(function(module, cmd, p, args)
+    if module ~= "RadioMagic" then return end
+    if not debugEnabled() then
+        handleClientCommand(cmd, p, args)
+        return
+    end
+    local t0 = getTimestampMs()
+    handleClientCommand(cmd, p, args)
+    local t1 = getTimestampMs()
+    recordServerWork(t1 - t0, t1, true)
 end)
 
 local nextCheck = 0
@@ -341,6 +413,8 @@ Events.OnTick.Add(function()
     local now = getTimestampMs()
     if now < nextCheck then return end
     nextCheck = now+1000
+    local isDbg = debugEnabled()
+    local t0 = isDbg and now or nil
     for id,entry in pairs(continuation) do
         if now > entry.expires then continuation[id] = nil end
     end
@@ -361,6 +435,20 @@ Events.OnTick.Add(function()
             finish(id)
         else
             pulse(entry, now, volume)
+        end
+    end
+    if t0 then
+        local t1 = getTimestampMs()
+        recordServerWork(t1 - t0, t1, false)
+        if t1 - srvDbg.lastLog >= 30000 or t1 < srvDbg.lastLog then
+            local st = RadioMagicServerStats()
+            if st.sessions > 0 or st.cmdsPerMin > 0 or srvDbg.winCmds > 0 then
+                srvDbg.lastLog = t1
+                print(string.format(
+                    "[RadioMagic DBG] Server Lua: %.1fms/s (%.2f%%) pk %dms | sess=%d listeners=%d buckets=%d+%d",
+                    st.luaMsPerSec, st.luaCpuPct, st.peakMs, st.sessions, st.listeners, st.playerBuckets, st.vehicleBuckets
+                ))
+            end
         end
     end
 end)

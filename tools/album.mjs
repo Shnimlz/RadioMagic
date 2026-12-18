@@ -52,7 +52,7 @@ write(join(stage,'workshop.txt'), [
 ])
 if (!rendered && existsSync(join(root, 'Cargo.toml'))) execFileSync('cargo',['+stable','build','--locked','--release'],{cwd:root,stdio:'inherit'})
 const scripts = ['module Base','{']
-const modes = ['Clean', ...['Radio','Tape','Stereo'].flatMap(m => [m,m+'Far',m+'Cabin'])]
+const modes = ['Clean', 'Radio', 'Tape', 'Stereo', 'Far']
 for (const {key,src} of tracks) {
     const stem = 'RM_' + key
     if (!rendered) execFileSync(join(root,'tools/render-track.sh'),[src,join(sound,stem)],{cwd:root,stdio:'inherit'})

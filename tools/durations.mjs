@@ -1,36 +1,53 @@
-import { readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
 
-export function writeDurations(media, moduleName) {
-    const lines = ['RadioMagicDurations = RadioMagicDurations or {}']
+function inspectAudio(path, ext) {
+    const buf = readFileSync(path)
+    if (ext === 'wav') {
+        const chunk = buf.indexOf('data', 36)
+        if (buf.toString('ascii', 0, 4) !== 'RIFF' || buf.readUInt16LE(20) !== 1 ||
+            chunk < 36 || chunk + 8 + buf.readUInt32LE(chunk + 4) !== buf.length) throw Error(path)
+        const bytes = buf.readUInt32LE(chunk + 4)
+        const ms = Math.round(1000 * bytes / buf.readUInt32LE(28))
+        if (!Number.isSafeInteger(ms) || ms <= 0 || !Number.isSafeInteger(bytes) || bytes <= 0) throw Error(path)
+        return { ms, bytes }
+    }
+    const header = buf.indexOf('vorbis')
+    const end = buf.lastIndexOf('OggS')
+    if (header < 0 || end < 0 || !(buf[end + 5] & 4)) throw Error(path)
+    const channels = buf[header + 10]
+    const rate = buf.readUInt32LE(header + 11)
+    const samples = Number(buf.readBigUInt64LE(end + 6))
+    const ms = Math.round(samples * 1000 / rate)
+    const bytes = samples * channels * 2
+    if (!Number.isSafeInteger(ms) || ms <= 0 || !Number.isSafeInteger(bytes) || bytes <= 0) throw Error(path)
+    return { ms, bytes }
+}
+
+export function writeDurations(media, moduleName, options = {}) {
+    const bytesOnly = options.bytesOnly === true
+    const lines = bytesOnly
+        ? ['RadioMagicAudioBytes = RadioMagicAudioBytes or {}']
+        : ['RadioMagicDurations = RadioMagicDurations or {}', 'RadioMagicAudioBytes = RadioMagicAudioBytes or {}']
     const sound = join(media, 'sound')
     for (const file of readdirSync(sound).sort()) {
-        const match = /^RM_([A-Za-z0-9]+)_Clean\.(ogg|wav)$/.exec(file)
-        if (!match) continue
-        if (match[2] === "wav") {
-            const pcm = readFileSync(join(sound, file))
-            const chunk = pcm.indexOf("data", 36)
-            if (pcm.toString("ascii", 0, 4) !== "RIFF" || pcm.readUInt16LE(20) !== 1 ||
-                chunk < 36 || chunk + 8 + pcm.readUInt32LE(chunk+4) !== pcm.length) throw Error(file)
-            const ms = Math.round(1000 * pcm.readUInt32LE(chunk+4) / pcm.readUInt32LE(28))
-            if (!Number.isSafeInteger(ms) || ms <= 0) throw Error(file)
-            lines.push('RadioMagicDurations["'+match[1]+'"] = '+ms)
-            continue
+        const audioMatch = /^((?:RM|FM)_[A-Za-z0-9_]+)\.(ogg|wav)$/.exec(file)
+        if (!audioMatch) continue
+        const [, clip, ext] = audioMatch
+        const info = inspectAudio(join(sound, file), ext)
+        if (!bytesOnly) {
+            const clean = /^RM_([A-Za-z0-9]+)_Clean$/.exec(clip)
+            if (clean) lines.push('RadioMagicDurations["' + clean[1] + '"] = ' + info.ms)
         }
-        const audio = readFileSync(join(sound, file))
-        const header = audio.indexOf('vorbis')
-        const end = audio.lastIndexOf('OggS')
-        if (header < 0 || end < 0 || !(audio[end+5] & 4)) throw Error(file)
-        const samples = audio.readBigUInt64LE(end+6)
-        const rate = audio.readUInt32LE(header+11)
-        const ms = Math.round(Number(samples)*1000/rate)
-        if (!Number.isSafeInteger(ms) || ms <= 0) throw Error(file)
-        lines.push('RadioMagicDurations["'+match[1]+'"] = '+ms)
+        lines.push('RadioMagicAudioBytes["' + clip + '"] = ' + info.bytes)
     }
-    writeFileSync(join(media,'lua/shared',moduleName+'Durations.lua'), lines.join('\n')+'\n')
+    const shared = join(media, 'lua/shared')
+    mkdirSync(shared, { recursive: true })
+    const outName = bytesOnly ? moduleName + 'Audio.lua' : moduleName + 'Durations.lua'
+    writeFileSync(join(shared, outName), lines.join('\n') + '\n')
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1]).href) {
-    writeDurations(process.argv[2], process.argv[3])
+    writeDurations(process.argv[2], process.argv[3], { bytesOnly: process.argv[4] === '--bytes-only' })
 }

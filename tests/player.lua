@@ -10,6 +10,7 @@ Events = setmetatable({}, {__index=function(_, event)
 end})
 dofile(base.."shared/RMTracks.lua")
 dofile(base.."shared/RMBaseDurations.lua")
+dofile("mods/RadioMagicAnalog/42/media/lua/shared/RMAnalogAudio.lua")
 local game=arg[1] or (os.getenv("HOME").."/.local/share/Steam/steamapps/common/ProjectZomboid/projectzomboid")
 dofile(game.."/media/lua/client/PZAPI/ModOptions.lua")
 package.loaded["PZAPI/ModOptions"]=true
@@ -71,14 +72,15 @@ function bag:getFirstTypeRecurse(kind)
     for i in pairs(self) do if type(i)=='table' and i.kind==kind then return i end end
 end
 local function emitter()
-    local e={n=0}
+    local e={n=0, localStops=0, netStops=0}
     function e:playSound(name)
         self.n=self.n+1
         self[self.n]={name=name}
         return self.n
     end
     function e:isPlaying(h) return self[h]~=nil end
-    function e:stopSound(h) self[h]=nil end
+    function e:stopSound(h) self.netStops=self.netStops+1 self[h]=nil end
+    function e:stopSoundLocal(h) self.localStops=self.localStops+1 self[h]=nil end
     function e:setVolume(h,v) self[h].volume=v end
     function e:setPos(x,y,z) self.x,self.y,self.z=x,y,z end
     function e:set3D(h,v) self[h].spatial=v end
@@ -191,23 +193,12 @@ local e=car.audio
 assert(#noises==2 and noises[2].r==14)
 local low=RM.levels(14,0.2,false)
 assert(low==0 and RM.levels(14,0.8,false)>0)
-assert(e[1].name:match('_Radio$') and e[2].name:match('_RadioFar$'))
-assert(e[1].volume==0 and e[2].volume==0 and e[3].volume==0.8)
-assert(e[3].name:match("_RadioCabin$") and not e[3].spatial)
-for i=1,4 do car.parts[i].delta=1 end
-for i=1,4 do
-    clock=clock+100
-    hooks.OnPlayerUpdate(player)
-    assert(math.abs(e[3].volume-0.8*(1-i/4))<1e-6)
-    assert(math.abs(e[3].volume+e[1].volume-0.8)<1e-6 and e.n==3)
-end
-for i=1,4 do car.parts[i].delta=0 end
-clock=clock+400
-hooks.OnPlayerUpdate(player)
-assert(e[3].volume==0.8)
+-- Default v0.2 layout: 2 layers (Near + shared Far), no Cabin layer.
+assert(e[1].name:match('_Radio$') and e[2].name:match('_Far$') and not e[3])
+assert(e[1].volume==0.8 and e[2].volume==0 and e.n==2)
 player.car=nil
 hooks.OnPlayerUpdate(player)
-assert(e[3].volume==0 and e[2].volume>e[1].volume and math.abs(e[1].volume+e[2].volume-0.36)<1e-6)
+assert(e[2].volume>e[1].volume and math.abs(e[1].volume+e[2].volume-0.36)<1e-6)
 local other=source()
 function other:getPartById() return nil end
 other.parts={glass(),glass()}
@@ -223,17 +214,17 @@ other.parts[2].delta=1
 clock=clock+400
 hooks.OnPlayerUpdate(player)
 assert(math.abs(e[1].volume+e[2].volume-0.36)<1e-6)
-assert(e.n==3)
+assert(e.n==2)
 player.car=car
 door.delta=1
 clock=clock+400
 hooks.OnPlayerUpdate(player)
-assert(e[1].volume==0.8 and e[3].volume==0)
+assert(e[1].volume==0.8)
 assert(part.radio.fm.volume==0)
 for step=1,100 do
     car.x=step*6
     hooks.OnPlayerUpdate(player)
-    assert(not e[1].spatial and not e[2].spatial and e[2].volume==0 and e.n==3)
+    assert(not e[1].spatial and not e[2].spatial and e[2].volume==0 and e.n==2)
 end
 car.x=0
 player.car=nil
@@ -253,14 +244,59 @@ end
 player.car=car
 part.radio.volume=0.5
 hooks.OnPlayerUpdate(player)
-assert(e[1].volume==0.5 and e[2].volume==0 and e.n==3)
+assert(e[1].volume==0.5 and e[2].volume==0 and e.n==2)
 part.radio.on=false
 hooks.OnPlayerUpdate(player)
-assert(not e[1] and not e[2] and not e[3])
+assert(not e[1] and not e[2] and e.localStops>0 and e.netStops==0)
 assert(not part.radio.fm)
+local exactStats = RM.debugStats()
+assert(exactStats.audioRamBytes > 0 and exactStats.cachedSounds > 0 and exactStats.estimatedSounds == 0)
+-- Legacy v0.1 10-layer fallback (per-preset *Far + opt-in *Cabin)
+local legacyKnown = {}
+legacyKnown["RM_"..RadioMagicTracks[1].."_Radio"] = true
+legacyKnown["RM_"..RadioMagicTracks[1].."_RadioFar"] = true
+legacyKnown["RM_"..RadioMagicTracks[1].."_RadioCabin"] = true
+GameSounds = { isKnownSound = function(name) return legacyKnown[name] == true end }
+RadioMagicFM.cabinLayer = true
+door.delta = 0
+for i=1,4 do car.parts[i].delta=0 end
+part.radio.volume = 0.8
+part.radio.on = true
+local beforeLegacy = e.n
+assert(RM.play(v))
+local leg = RM.session(v)
+assert(e[leg.near].name:match("_Radio$") and e[leg.far].name:match("_RadioFar$") and e[leg.cabin].name:match("_RadioCabin$"))
+assert(not e[leg.cabin].spatial)
+clock = clock + 100
+hooks.OnPlayerUpdate(player)
+clock = clock + 400
+hooks.OnPlayerUpdate(player)
+assert(e[leg.cabin].volume == 0.8 and e[leg.near].volume == 0)
+for i=1,4 do car.parts[i].delta=1 end
+for i=1,4 do
+    clock=clock+100
+    hooks.OnPlayerUpdate(player)
+    assert(math.abs(e[leg.cabin].volume-0.8*(1-i/4))<1e-6)
+    assert(math.abs(e[leg.cabin].volume+e[leg.near].volume-0.8)<1e-6 and e.n==beforeLegacy+3)
+end
+for i=1,4 do car.parts[i].delta=0 end
+clock=clock+400
+hooks.OnPlayerUpdate(player)
+assert(e[leg.cabin].volume==0.8)
+-- LowCPU must NOT switch to Cabin even inside a closed car (no double FMOD RAM)
+SandboxVars.RadioMagic.LowCPU = true
+RM.stop(v)
+assert(RM.play(v))
+local liteCar = RM.session(v)
+assert(e[liteCar.near].name == "RM_"..RadioMagicTracks[1].."_Radio" and not liteCar.far and not liteCar.cabin)
+SandboxVars.RadioMagic.LowCPU = false
+RadioMagicFM.cabinLayer = false
+GameSounds = nil
+part.radio.on = false
+hooks.OnPlayerUpdate(player)
 assert(RM.eject(v) and not RM.eject(v))
-assert(#noises==3)
-print("OK two cabins, listener-independent pulse, silence, range, walls, doors")
+assert(#noises==5)
+print("OK two cabins, 5-layer shared Far, legacy 10-layer fallback, LowCPU no-Cabin")
 print("OK loot, CD slot, power, volume, 3D mix, return, eject")
 
 -- Run actual controls against lightweight PZ widgets.
@@ -401,10 +437,12 @@ general:setInfoLines()
 assert(general.infoLines[1].line=="Radio Magic")
 tick(150)
 local function expectSound(name)
+    local baseName = name
     if name:match("^FM_") then name=name.."_Stereo" end
     local s=RM.session(v)
     assert(s and s.station and e[s.near].name==name,name)
-    assert(s.far and s.cabin and e[s.far].name==name.."Far" and e[s.cabin].name==name.."Cabin")
+    local expectedFar = baseName:match("^FM_") and (baseName.."_Far") or ("RM_"..s.track.."_Far")
+    assert(s.far and not s.cabin and e[s.far].name==expectedFar)
     assert(not v.data.rmCD and not RM.playingCD(v))
     e:stopSound(s.near)
     tick(110)
@@ -418,23 +456,33 @@ door.delta=0
 local outgoing=RM.session(v)
 local firstTrack=outgoing.track
 assert(RM.hasTrack(firstTrack) and e[outgoing.near].name=="RM_"..firstTrack.."_Stereo")
-tick(RadioMagicDurations[firstTrack]-4100)
+-- Step into staggered preload window (remaining ~5800 ms, then ~5200 ms) -> warms 1 layer per tick
+local preStarts = e.n
+local preStops = e.localStops
+tick(RadioMagicDurations[firstTrack]-5800)
+assert(RM.session(v)==outgoing)
+assert(e.n == preStarts + 1 and e.localStops == preStops + 1, "expected 1 staggered preload layer")
+tick(600)
+assert(RM.session(v)==outgoing)
+-- 2nd layer (shared Far) warmed if not already cached
+assert(e.n <= preStarts + 2)
+tick(1100)
 assert(RM.session(v)==outgoing)
 tick(100)
 local incoming=RM.session(v)
 local secondTrack=incoming.track
 assert(RM.hasTrack(secondTrack) and secondTrack~=firstTrack)
 assert(incoming.outgoing==outgoing and incoming.fadeMs==4000)
-assert(incoming.lastNear==0 and incoming.lastCabin==0)
+assert(incoming.lastNear==0 and not incoming.cabin)
 tick(2000)
 local function gain(s) return s.lastNear+s.lastFar+(s.lastCabin or 0) end
 assert(math.abs(gain(incoming)-gain(outgoing))<0.001)
 assert(math.abs(gain(incoming)^2+gain(outgoing)^2-part.radio.volume^2)<0.001)
 tick(2000)
-assert(not incoming.outgoing and not e[outgoing.near] and not e[outgoing.far] and not e[outgoing.cabin])
+assert(not incoming.outgoing and not e[outgoing.near] and not e[outgoing.far])
 tick(16000)
 assert(RM.session(v)==incoming and not incoming.outgoing)
-print("OK FM equal-power crossfade, layer cleanup, speech priority")
+print("OK FM staggered preload, equal-power crossfade, layer cleanup, speech priority")
 door.delta=1
 expectSound("RM_"..secondTrack.."_Stereo")
 expectSound("FM_Break1"..voice)
@@ -469,15 +517,15 @@ advanceTo(6,"Morning2")
 local previousX = player.x
 player.x=car.x+4
 local playing=RM.session(v)
-assert(playing.cabin and playing.far)
+assert(playing.far and not playing.cabin)
 door.delta=0
 tick(500)
 tick(500)
-assert(playing.lastCabin>0 and playing.lastNear==0)
+assert(playing.lastNear>0)
 door.delta=1
 tick(500)
 tick(500)
-assert(playing.lastCabin==0 and playing.lastNear>0)
+assert(playing.lastNear>0)
 local starts=e.n
 player.car=nil
 tick(200)
@@ -570,7 +618,7 @@ part.radio.channel=99400
 local listenersBefore=#messages
 tick(200)
 local live=RM.session(mp)
-assert(live and live.station and live.broadcast and live.cabin and live.far)
+assert(live and live.station and live.broadcast and live.far and not live.cabin)
 assert(#messages==listenersBefore+1 and messages[#messages].msg.fm)
 tick(200)
 assert(RM.session(mp)==live)
@@ -698,10 +746,75 @@ hooks.OnServerCommand("RadioMagic","start",remote)
 assert(e.n==n and #noises==count)
 hooks.OnServerCommand("RadioMagic","stop",remote)
 assert(not RM.session(v))
+-- Remote session cap: keep nearest cars, ignore farther, evict farthest when closer arrives
+local savedCap = RadioMagicFM.maxRemoteSessions
+RadioMagicFM.maxRemoteSessions = 2
+local fleet = {}
+local origGetVeh = getVehicleById
+local function makeRemoteCar(id, xPos)
+    local rc = source()
+    rc.x = xPos
+    local rpart = source()
+    rpart.car = rc
+    rpart.item = bag:AddItem("Base.Radio")
+    rpart.radio = setmetatable({on=true, volume=0.8, channel=99400}, {__index=part.radio})
+    function rpart:getInventoryItem() return self.item end
+    function rpart:getDeviceData() return self.radio end
+    function rc:getId() return id end
+    function rc:getPartById() return rpart end
+    function rc:getScript() return {getFullName=function() return "Base.CarNormal" end} end
+    rc.parts = {}
+    function rc:getPartCount() return 0 end
+    function rc.audio:playSoundImpl(name, loop, parent) return self:playSound(name) end
+    fleet[id] = {car=rc, part=rpart, dev=RM.device(player, rpart.item, rpart)}
+    return fleet[id]
+end
+function getVehicleById(id) return (fleet[id] and fleet[id].car) or origGetVeh(id) end
+player.x = 0
+local c1 = makeRemoteCar(501, 10)
+local c2 = makeRemoteCar(502, 20)
+local c3 = makeRemoteCar(503, 25) -- farther than c1 & c2 -> rejected
+local c4 = makeRemoteCar(504, 5)  -- closer than c2 -> evicts c2
+hooks.OnServerCommand("RadioMagic","start",{owner=9,token=1,vehicle=501,track=RadioMagicTracks[1],fm=true})
+hooks.OnServerCommand("RadioMagic","start",{owner=9,token=2,vehicle=502,track=RadioMagicTracks[1],fm=true})
+assert(RM.session(c1.dev) and RM.session(c2.dev))
+hooks.OnServerCommand("RadioMagic","start",{owner=9,token=3,vehicle=503,track=RadioMagicTracks[1],fm=true})
+assert(not RM.session(c3.dev))
+hooks.OnServerCommand("RadioMagic","start",{owner=9,token=4,vehicle=504,track=RadioMagicTracks[1],fm=true})
+assert(RM.session(c1.dev) and not RM.session(c2.dev) and RM.session(c4.dev))
+RM.stop(c1.dev)
+RM.stop(c4.dev)
+getVehicleById = origGetVeh
+RadioMagicFM.maxRemoteSessions = savedCap
+
+-- Debug-only mod CPU/RAM telemetry: off draws nothing; on reports mod-only metrics
+local drawn = {}
+local origTextMgr = getTextManager
+function getTextManager()
+    local baseMgr = origTextMgr()
+    baseMgr.DrawStringCentre = function(_, _, _, _, txt) table.insert(drawn, txt) end
+    return baseMgr
+end
+function getPlayerScreenLeft() return 0 end
+function getPlayerScreenWidth() return 1920 end
+function getPlayerScreenTop() return 0 end
+function getPlayerScreenHeight() return 1080 end
+local dbgFlag = false
+function getDebug() return dbgFlag end
+hooks.OnPostUIDraw()
+assert(#drawn == 0)
+dbgFlag = true
+local st = RM.debugStats()
+assert(st.audioRamBytes > exactStats.audioRamBytes and st.cachedSounds > exactStats.cachedSounds and st.estimatedSounds == 2)
+hooks.OnPostUIDraw()
+assert(#drawn >= 1 and drawn[#drawn]:match("^RM DBG %| Lua%+Load:") and drawn[#drawn]:match("AudioRAM~:"))
+dbgFlag = false
+getTextManager = origTextMgr
+
 player.car=car
 online=false
 assert(RM.mode(v).suffix=="Tape")
-print("OK cabin, transitions, PZAPI combo, server precedence, MP disc ownership")
+print("OK remote cap, debug telemetry, PZAPI combo, server precedence, MP disc ownership")
 
 -- Optional: exercise the real Build 42.23 drag-and-drop implementation.
 if arg[1] then
@@ -895,4 +1008,10 @@ assert(delivered[#delivered].cmd=="idle" and delivered[#delivered].to==nearby)
 command("alive",second,distant)
 assert(delivered[#delivered].cmd=="idle")
 command("stop",second,distant)
-print("OK two cars, audible radius, grace, handover and idle release")
+dbgFlag = true
+clock = clock + 1100
+hooks.OnTick()
+local srvStats = RadioMagicServerStats()
+assert(srvStats and srvStats.sessions == 0 and srvStats.listeners == 0 and srvStats.peakMs >= 0)
+dbgFlag = false
+print("OK two cars, audible radius, grace, handover, idle release and server debug stats")

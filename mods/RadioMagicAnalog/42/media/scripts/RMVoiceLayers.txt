@@ -1,104 +1,5 @@
 module Base
 {
-    sound FM_Afternoon1_Radio
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Afternoon1_Radio.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound FM_Afternoon1_RadioFar
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Afternoon1_RadioFar.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound FM_Afternoon1_RadioCabin
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Afternoon1_RadioCabin.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound FM_Afternoon1_Tape
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Afternoon1_Tape.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound FM_Afternoon1_TapeFar
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Afternoon1_TapeFar.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound FM_Afternoon1_TapeCabin
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Afternoon1_TapeCabin.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound FM_Afternoon1_Stereo
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Afternoon1_Stereo.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound FM_Afternoon1_StereoFar
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Afternoon1_StereoFar.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound FM_Afternoon1_StereoCabin
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Afternoon1_StereoCabin.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
     sound FM_Afternoon1EN_Radio
     {
         category = RadioMagic,
@@ -106,28 +7,6 @@ module Base
         clip
         {
             file = media/sound/FM_Afternoon1EN_Radio.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound FM_Afternoon1EN_RadioFar
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Afternoon1EN_RadioFar.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound FM_Afternoon1EN_RadioCabin
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Afternoon1EN_RadioCabin.ogg,
             distanceMin = 8,
             distanceMax = 45,
         }
@@ -143,28 +22,6 @@ module Base
             distanceMax = 45,
         }
     }
-    sound FM_Afternoon1EN_TapeFar
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Afternoon1EN_TapeFar.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound FM_Afternoon1EN_TapeCabin
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Afternoon1EN_TapeCabin.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
     sound FM_Afternoon1EN_Stereo
     {
         category = RadioMagic,
@@ -176,123 +33,57 @@ module Base
             distanceMax = 45,
         }
     }
-    sound FM_Afternoon1EN_StereoFar
+    sound FM_Afternoon1EN_Far
     {
         category = RadioMagic,
         is3D = true,
         clip
         {
-            file = media/sound/FM_Afternoon1EN_StereoFar.ogg,
+            file = media/sound/FM_Afternoon1EN_Far.ogg,
             distanceMin = 8,
             distanceMax = 45,
         }
     }
-    sound FM_Afternoon1EN_StereoCabin
+    sound FM_Afternoon1_Radio
     {
         category = RadioMagic,
         is3D = true,
         clip
         {
-            file = media/sound/FM_Afternoon1EN_StereoCabin.ogg,
+            file = media/sound/FM_Afternoon1_Radio.ogg,
             distanceMin = 8,
             distanceMax = 45,
         }
     }
-    sound FM_Afternoon2_Radio
+    sound FM_Afternoon1_Tape
     {
         category = RadioMagic,
         is3D = true,
         clip
         {
-            file = media/sound/FM_Afternoon2_Radio.ogg,
+            file = media/sound/FM_Afternoon1_Tape.ogg,
             distanceMin = 8,
             distanceMax = 45,
         }
     }
-    sound FM_Afternoon2_RadioFar
+    sound FM_Afternoon1_Stereo
     {
         category = RadioMagic,
         is3D = true,
         clip
         {
-            file = media/sound/FM_Afternoon2_RadioFar.ogg,
+            file = media/sound/FM_Afternoon1_Stereo.ogg,
             distanceMin = 8,
             distanceMax = 45,
         }
     }
-    sound FM_Afternoon2_RadioCabin
+    sound FM_Afternoon1_Far
     {
         category = RadioMagic,
         is3D = true,
         clip
         {
-            file = media/sound/FM_Afternoon2_RadioCabin.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound FM_Afternoon2_Tape
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Afternoon2_Tape.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound FM_Afternoon2_TapeFar
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Afternoon2_TapeFar.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound FM_Afternoon2_TapeCabin
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Afternoon2_TapeCabin.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound FM_Afternoon2_Stereo
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Afternoon2_Stereo.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound FM_Afternoon2_StereoFar
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Afternoon2_StereoFar.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound FM_Afternoon2_StereoCabin
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Afternoon2_StereoCabin.ogg,
+            file = media/sound/FM_Afternoon1_Far.ogg,
             distanceMin = 8,
             distanceMax = 45,
         }
@@ -308,28 +99,6 @@ module Base
             distanceMax = 45,
         }
     }
-    sound FM_Afternoon2EN_RadioFar
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Afternoon2EN_RadioFar.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound FM_Afternoon2EN_RadioCabin
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Afternoon2EN_RadioCabin.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
     sound FM_Afternoon2EN_Tape
     {
         category = RadioMagic,
@@ -337,28 +106,6 @@ module Base
         clip
         {
             file = media/sound/FM_Afternoon2EN_Tape.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound FM_Afternoon2EN_TapeFar
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Afternoon2EN_TapeFar.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound FM_Afternoon2EN_TapeCabin
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Afternoon2EN_TapeCabin.ogg,
             distanceMin = 8,
             distanceMax = 45,
         }
@@ -374,123 +121,57 @@ module Base
             distanceMax = 45,
         }
     }
-    sound FM_Afternoon2EN_StereoFar
+    sound FM_Afternoon2EN_Far
     {
         category = RadioMagic,
         is3D = true,
         clip
         {
-            file = media/sound/FM_Afternoon2EN_StereoFar.ogg,
+            file = media/sound/FM_Afternoon2EN_Far.ogg,
             distanceMin = 8,
             distanceMax = 45,
         }
     }
-    sound FM_Afternoon2EN_StereoCabin
+    sound FM_Afternoon2_Radio
     {
         category = RadioMagic,
         is3D = true,
         clip
         {
-            file = media/sound/FM_Afternoon2EN_StereoCabin.ogg,
+            file = media/sound/FM_Afternoon2_Radio.ogg,
             distanceMin = 8,
             distanceMax = 45,
         }
     }
-    sound FM_Break1_Radio
+    sound FM_Afternoon2_Tape
     {
         category = RadioMagic,
         is3D = true,
         clip
         {
-            file = media/sound/FM_Break1_Radio.ogg,
+            file = media/sound/FM_Afternoon2_Tape.ogg,
             distanceMin = 8,
             distanceMax = 45,
         }
     }
-    sound FM_Break1_RadioFar
+    sound FM_Afternoon2_Stereo
     {
         category = RadioMagic,
         is3D = true,
         clip
         {
-            file = media/sound/FM_Break1_RadioFar.ogg,
+            file = media/sound/FM_Afternoon2_Stereo.ogg,
             distanceMin = 8,
             distanceMax = 45,
         }
     }
-    sound FM_Break1_RadioCabin
+    sound FM_Afternoon2_Far
     {
         category = RadioMagic,
         is3D = true,
         clip
         {
-            file = media/sound/FM_Break1_RadioCabin.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound FM_Break1_Tape
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Break1_Tape.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound FM_Break1_TapeFar
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Break1_TapeFar.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound FM_Break1_TapeCabin
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Break1_TapeCabin.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound FM_Break1_Stereo
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Break1_Stereo.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound FM_Break1_StereoFar
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Break1_StereoFar.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound FM_Break1_StereoCabin
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Break1_StereoCabin.ogg,
+            file = media/sound/FM_Afternoon2_Far.ogg,
             distanceMin = 8,
             distanceMax = 45,
         }
@@ -506,28 +187,6 @@ module Base
             distanceMax = 45,
         }
     }
-    sound FM_Break1EN_RadioFar
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Break1EN_RadioFar.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound FM_Break1EN_RadioCabin
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Break1EN_RadioCabin.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
     sound FM_Break1EN_Tape
     {
         category = RadioMagic,
@@ -535,28 +194,6 @@ module Base
         clip
         {
             file = media/sound/FM_Break1EN_Tape.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound FM_Break1EN_TapeFar
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Break1EN_TapeFar.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound FM_Break1EN_TapeCabin
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Break1EN_TapeCabin.ogg,
             distanceMin = 8,
             distanceMax = 45,
         }
@@ -572,123 +209,57 @@ module Base
             distanceMax = 45,
         }
     }
-    sound FM_Break1EN_StereoFar
+    sound FM_Break1EN_Far
     {
         category = RadioMagic,
         is3D = true,
         clip
         {
-            file = media/sound/FM_Break1EN_StereoFar.ogg,
+            file = media/sound/FM_Break1EN_Far.ogg,
             distanceMin = 8,
             distanceMax = 45,
         }
     }
-    sound FM_Break1EN_StereoCabin
+    sound FM_Break1_Radio
     {
         category = RadioMagic,
         is3D = true,
         clip
         {
-            file = media/sound/FM_Break1EN_StereoCabin.ogg,
+            file = media/sound/FM_Break1_Radio.ogg,
             distanceMin = 8,
             distanceMax = 45,
         }
     }
-    sound FM_Break2_Radio
+    sound FM_Break1_Tape
     {
         category = RadioMagic,
         is3D = true,
         clip
         {
-            file = media/sound/FM_Break2_Radio.ogg,
+            file = media/sound/FM_Break1_Tape.ogg,
             distanceMin = 8,
             distanceMax = 45,
         }
     }
-    sound FM_Break2_RadioFar
+    sound FM_Break1_Stereo
     {
         category = RadioMagic,
         is3D = true,
         clip
         {
-            file = media/sound/FM_Break2_RadioFar.ogg,
+            file = media/sound/FM_Break1_Stereo.ogg,
             distanceMin = 8,
             distanceMax = 45,
         }
     }
-    sound FM_Break2_RadioCabin
+    sound FM_Break1_Far
     {
         category = RadioMagic,
         is3D = true,
         clip
         {
-            file = media/sound/FM_Break2_RadioCabin.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound FM_Break2_Tape
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Break2_Tape.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound FM_Break2_TapeFar
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Break2_TapeFar.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound FM_Break2_TapeCabin
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Break2_TapeCabin.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound FM_Break2_Stereo
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Break2_Stereo.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound FM_Break2_StereoFar
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Break2_StereoFar.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound FM_Break2_StereoCabin
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Break2_StereoCabin.ogg,
+            file = media/sound/FM_Break1_Far.ogg,
             distanceMin = 8,
             distanceMax = 45,
         }
@@ -704,28 +275,6 @@ module Base
             distanceMax = 45,
         }
     }
-    sound FM_Break2EN_RadioFar
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Break2EN_RadioFar.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound FM_Break2EN_RadioCabin
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Break2EN_RadioCabin.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
     sound FM_Break2EN_Tape
     {
         category = RadioMagic,
@@ -733,28 +282,6 @@ module Base
         clip
         {
             file = media/sound/FM_Break2EN_Tape.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound FM_Break2EN_TapeFar
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Break2EN_TapeFar.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound FM_Break2EN_TapeCabin
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Break2EN_TapeCabin.ogg,
             distanceMin = 8,
             distanceMax = 45,
         }
@@ -770,123 +297,57 @@ module Base
             distanceMax = 45,
         }
     }
-    sound FM_Break2EN_StereoFar
+    sound FM_Break2EN_Far
     {
         category = RadioMagic,
         is3D = true,
         clip
         {
-            file = media/sound/FM_Break2EN_StereoFar.ogg,
+            file = media/sound/FM_Break2EN_Far.ogg,
             distanceMin = 8,
             distanceMax = 45,
         }
     }
-    sound FM_Break2EN_StereoCabin
+    sound FM_Break2_Radio
     {
         category = RadioMagic,
         is3D = true,
         clip
         {
-            file = media/sound/FM_Break2EN_StereoCabin.ogg,
+            file = media/sound/FM_Break2_Radio.ogg,
             distanceMin = 8,
             distanceMax = 45,
         }
     }
-    sound FM_Morning1_Radio
+    sound FM_Break2_Tape
     {
         category = RadioMagic,
         is3D = true,
         clip
         {
-            file = media/sound/FM_Morning1_Radio.ogg,
+            file = media/sound/FM_Break2_Tape.ogg,
             distanceMin = 8,
             distanceMax = 45,
         }
     }
-    sound FM_Morning1_RadioFar
+    sound FM_Break2_Stereo
     {
         category = RadioMagic,
         is3D = true,
         clip
         {
-            file = media/sound/FM_Morning1_RadioFar.ogg,
+            file = media/sound/FM_Break2_Stereo.ogg,
             distanceMin = 8,
             distanceMax = 45,
         }
     }
-    sound FM_Morning1_RadioCabin
+    sound FM_Break2_Far
     {
         category = RadioMagic,
         is3D = true,
         clip
         {
-            file = media/sound/FM_Morning1_RadioCabin.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound FM_Morning1_Tape
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Morning1_Tape.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound FM_Morning1_TapeFar
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Morning1_TapeFar.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound FM_Morning1_TapeCabin
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Morning1_TapeCabin.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound FM_Morning1_Stereo
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Morning1_Stereo.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound FM_Morning1_StereoFar
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Morning1_StereoFar.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound FM_Morning1_StereoCabin
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Morning1_StereoCabin.ogg,
+            file = media/sound/FM_Break2_Far.ogg,
             distanceMin = 8,
             distanceMax = 45,
         }
@@ -902,28 +363,6 @@ module Base
             distanceMax = 45,
         }
     }
-    sound FM_Morning1EN_RadioFar
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Morning1EN_RadioFar.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound FM_Morning1EN_RadioCabin
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Morning1EN_RadioCabin.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
     sound FM_Morning1EN_Tape
     {
         category = RadioMagic,
@@ -931,28 +370,6 @@ module Base
         clip
         {
             file = media/sound/FM_Morning1EN_Tape.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound FM_Morning1EN_TapeFar
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Morning1EN_TapeFar.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound FM_Morning1EN_TapeCabin
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Morning1EN_TapeCabin.ogg,
             distanceMin = 8,
             distanceMax = 45,
         }
@@ -968,123 +385,57 @@ module Base
             distanceMax = 45,
         }
     }
-    sound FM_Morning1EN_StereoFar
+    sound FM_Morning1EN_Far
     {
         category = RadioMagic,
         is3D = true,
         clip
         {
-            file = media/sound/FM_Morning1EN_StereoFar.ogg,
+            file = media/sound/FM_Morning1EN_Far.ogg,
             distanceMin = 8,
             distanceMax = 45,
         }
     }
-    sound FM_Morning1EN_StereoCabin
+    sound FM_Morning1_Radio
     {
         category = RadioMagic,
         is3D = true,
         clip
         {
-            file = media/sound/FM_Morning1EN_StereoCabin.ogg,
+            file = media/sound/FM_Morning1_Radio.ogg,
             distanceMin = 8,
             distanceMax = 45,
         }
     }
-    sound FM_Morning2_Radio
+    sound FM_Morning1_Tape
     {
         category = RadioMagic,
         is3D = true,
         clip
         {
-            file = media/sound/FM_Morning2_Radio.ogg,
+            file = media/sound/FM_Morning1_Tape.ogg,
             distanceMin = 8,
             distanceMax = 45,
         }
     }
-    sound FM_Morning2_RadioFar
+    sound FM_Morning1_Stereo
     {
         category = RadioMagic,
         is3D = true,
         clip
         {
-            file = media/sound/FM_Morning2_RadioFar.ogg,
+            file = media/sound/FM_Morning1_Stereo.ogg,
             distanceMin = 8,
             distanceMax = 45,
         }
     }
-    sound FM_Morning2_RadioCabin
+    sound FM_Morning1_Far
     {
         category = RadioMagic,
         is3D = true,
         clip
         {
-            file = media/sound/FM_Morning2_RadioCabin.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound FM_Morning2_Tape
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Morning2_Tape.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound FM_Morning2_TapeFar
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Morning2_TapeFar.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound FM_Morning2_TapeCabin
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Morning2_TapeCabin.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound FM_Morning2_Stereo
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Morning2_Stereo.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound FM_Morning2_StereoFar
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Morning2_StereoFar.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound FM_Morning2_StereoCabin
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Morning2_StereoCabin.ogg,
+            file = media/sound/FM_Morning1_Far.ogg,
             distanceMin = 8,
             distanceMax = 45,
         }
@@ -1100,28 +451,6 @@ module Base
             distanceMax = 45,
         }
     }
-    sound FM_Morning2EN_RadioFar
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Morning2EN_RadioFar.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound FM_Morning2EN_RadioCabin
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Morning2EN_RadioCabin.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
     sound FM_Morning2EN_Tape
     {
         category = RadioMagic,
@@ -1129,28 +458,6 @@ module Base
         clip
         {
             file = media/sound/FM_Morning2EN_Tape.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound FM_Morning2EN_TapeFar
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Morning2EN_TapeFar.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound FM_Morning2EN_TapeCabin
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Morning2EN_TapeCabin.ogg,
             distanceMin = 8,
             distanceMax = 45,
         }
@@ -1166,123 +473,57 @@ module Base
             distanceMax = 45,
         }
     }
-    sound FM_Morning2EN_StereoFar
+    sound FM_Morning2EN_Far
     {
         category = RadioMagic,
         is3D = true,
         clip
         {
-            file = media/sound/FM_Morning2EN_StereoFar.ogg,
+            file = media/sound/FM_Morning2EN_Far.ogg,
             distanceMin = 8,
             distanceMax = 45,
         }
     }
-    sound FM_Morning2EN_StereoCabin
+    sound FM_Morning2_Radio
     {
         category = RadioMagic,
         is3D = true,
         clip
         {
-            file = media/sound/FM_Morning2EN_StereoCabin.ogg,
+            file = media/sound/FM_Morning2_Radio.ogg,
             distanceMin = 8,
             distanceMax = 45,
         }
     }
-    sound FM_Night1_Radio
+    sound FM_Morning2_Tape
     {
         category = RadioMagic,
         is3D = true,
         clip
         {
-            file = media/sound/FM_Night1_Radio.ogg,
+            file = media/sound/FM_Morning2_Tape.ogg,
             distanceMin = 8,
             distanceMax = 45,
         }
     }
-    sound FM_Night1_RadioFar
+    sound FM_Morning2_Stereo
     {
         category = RadioMagic,
         is3D = true,
         clip
         {
-            file = media/sound/FM_Night1_RadioFar.ogg,
+            file = media/sound/FM_Morning2_Stereo.ogg,
             distanceMin = 8,
             distanceMax = 45,
         }
     }
-    sound FM_Night1_RadioCabin
+    sound FM_Morning2_Far
     {
         category = RadioMagic,
         is3D = true,
         clip
         {
-            file = media/sound/FM_Night1_RadioCabin.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound FM_Night1_Tape
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Night1_Tape.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound FM_Night1_TapeFar
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Night1_TapeFar.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound FM_Night1_TapeCabin
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Night1_TapeCabin.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound FM_Night1_Stereo
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Night1_Stereo.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound FM_Night1_StereoFar
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Night1_StereoFar.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound FM_Night1_StereoCabin
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Night1_StereoCabin.ogg,
+            file = media/sound/FM_Morning2_Far.ogg,
             distanceMin = 8,
             distanceMax = 45,
         }
@@ -1298,28 +539,6 @@ module Base
             distanceMax = 45,
         }
     }
-    sound FM_Night1EN_RadioFar
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Night1EN_RadioFar.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound FM_Night1EN_RadioCabin
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Night1EN_RadioCabin.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
     sound FM_Night1EN_Tape
     {
         category = RadioMagic,
@@ -1327,28 +546,6 @@ module Base
         clip
         {
             file = media/sound/FM_Night1EN_Tape.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound FM_Night1EN_TapeFar
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Night1EN_TapeFar.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound FM_Night1EN_TapeCabin
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Night1EN_TapeCabin.ogg,
             distanceMin = 8,
             distanceMax = 45,
         }
@@ -1364,123 +561,57 @@ module Base
             distanceMax = 45,
         }
     }
-    sound FM_Night1EN_StereoFar
+    sound FM_Night1EN_Far
     {
         category = RadioMagic,
         is3D = true,
         clip
         {
-            file = media/sound/FM_Night1EN_StereoFar.ogg,
+            file = media/sound/FM_Night1EN_Far.ogg,
             distanceMin = 8,
             distanceMax = 45,
         }
     }
-    sound FM_Night1EN_StereoCabin
+    sound FM_Night1_Radio
     {
         category = RadioMagic,
         is3D = true,
         clip
         {
-            file = media/sound/FM_Night1EN_StereoCabin.ogg,
+            file = media/sound/FM_Night1_Radio.ogg,
             distanceMin = 8,
             distanceMax = 45,
         }
     }
-    sound FM_Night2_Radio
+    sound FM_Night1_Tape
     {
         category = RadioMagic,
         is3D = true,
         clip
         {
-            file = media/sound/FM_Night2_Radio.ogg,
+            file = media/sound/FM_Night1_Tape.ogg,
             distanceMin = 8,
             distanceMax = 45,
         }
     }
-    sound FM_Night2_RadioFar
+    sound FM_Night1_Stereo
     {
         category = RadioMagic,
         is3D = true,
         clip
         {
-            file = media/sound/FM_Night2_RadioFar.ogg,
+            file = media/sound/FM_Night1_Stereo.ogg,
             distanceMin = 8,
             distanceMax = 45,
         }
     }
-    sound FM_Night2_RadioCabin
+    sound FM_Night1_Far
     {
         category = RadioMagic,
         is3D = true,
         clip
         {
-            file = media/sound/FM_Night2_RadioCabin.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound FM_Night2_Tape
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Night2_Tape.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound FM_Night2_TapeFar
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Night2_TapeFar.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound FM_Night2_TapeCabin
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Night2_TapeCabin.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound FM_Night2_Stereo
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Night2_Stereo.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound FM_Night2_StereoFar
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Night2_StereoFar.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound FM_Night2_StereoCabin
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Night2_StereoCabin.ogg,
+            file = media/sound/FM_Night1_Far.ogg,
             distanceMin = 8,
             distanceMax = 45,
         }
@@ -1496,28 +627,6 @@ module Base
             distanceMax = 45,
         }
     }
-    sound FM_Night2EN_RadioFar
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Night2EN_RadioFar.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound FM_Night2EN_RadioCabin
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Night2EN_RadioCabin.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
     sound FM_Night2EN_Tape
     {
         category = RadioMagic,
@@ -1525,28 +634,6 @@ module Base
         clip
         {
             file = media/sound/FM_Night2EN_Tape.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound FM_Night2EN_TapeFar
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Night2EN_TapeFar.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound FM_Night2EN_TapeCabin
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Night2EN_TapeCabin.ogg,
             distanceMin = 8,
             distanceMax = 45,
         }
@@ -1562,123 +649,57 @@ module Base
             distanceMax = 45,
         }
     }
-    sound FM_Night2EN_StereoFar
+    sound FM_Night2EN_Far
     {
         category = RadioMagic,
         is3D = true,
         clip
         {
-            file = media/sound/FM_Night2EN_StereoFar.ogg,
+            file = media/sound/FM_Night2EN_Far.ogg,
             distanceMin = 8,
             distanceMax = 45,
         }
     }
-    sound FM_Night2EN_StereoCabin
+    sound FM_Night2_Radio
     {
         category = RadioMagic,
         is3D = true,
         clip
         {
-            file = media/sound/FM_Night2EN_StereoCabin.ogg,
+            file = media/sound/FM_Night2_Radio.ogg,
             distanceMin = 8,
             distanceMax = 45,
         }
     }
-    sound FM_Noon1_Radio
+    sound FM_Night2_Tape
     {
         category = RadioMagic,
         is3D = true,
         clip
         {
-            file = media/sound/FM_Noon1_Radio.ogg,
+            file = media/sound/FM_Night2_Tape.ogg,
             distanceMin = 8,
             distanceMax = 45,
         }
     }
-    sound FM_Noon1_RadioFar
+    sound FM_Night2_Stereo
     {
         category = RadioMagic,
         is3D = true,
         clip
         {
-            file = media/sound/FM_Noon1_RadioFar.ogg,
+            file = media/sound/FM_Night2_Stereo.ogg,
             distanceMin = 8,
             distanceMax = 45,
         }
     }
-    sound FM_Noon1_RadioCabin
+    sound FM_Night2_Far
     {
         category = RadioMagic,
         is3D = true,
         clip
         {
-            file = media/sound/FM_Noon1_RadioCabin.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound FM_Noon1_Tape
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Noon1_Tape.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound FM_Noon1_TapeFar
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Noon1_TapeFar.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound FM_Noon1_TapeCabin
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Noon1_TapeCabin.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound FM_Noon1_Stereo
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Noon1_Stereo.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound FM_Noon1_StereoFar
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Noon1_StereoFar.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound FM_Noon1_StereoCabin
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Noon1_StereoCabin.ogg,
+            file = media/sound/FM_Night2_Far.ogg,
             distanceMin = 8,
             distanceMax = 45,
         }
@@ -1694,28 +715,6 @@ module Base
             distanceMax = 45,
         }
     }
-    sound FM_Noon1EN_RadioFar
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Noon1EN_RadioFar.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound FM_Noon1EN_RadioCabin
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Noon1EN_RadioCabin.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
     sound FM_Noon1EN_Tape
     {
         category = RadioMagic,
@@ -1723,28 +722,6 @@ module Base
         clip
         {
             file = media/sound/FM_Noon1EN_Tape.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound FM_Noon1EN_TapeFar
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Noon1EN_TapeFar.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound FM_Noon1EN_TapeCabin
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Noon1EN_TapeCabin.ogg,
             distanceMin = 8,
             distanceMax = 45,
         }
@@ -1760,123 +737,57 @@ module Base
             distanceMax = 45,
         }
     }
-    sound FM_Noon1EN_StereoFar
+    sound FM_Noon1EN_Far
     {
         category = RadioMagic,
         is3D = true,
         clip
         {
-            file = media/sound/FM_Noon1EN_StereoFar.ogg,
+            file = media/sound/FM_Noon1EN_Far.ogg,
             distanceMin = 8,
             distanceMax = 45,
         }
     }
-    sound FM_Noon1EN_StereoCabin
+    sound FM_Noon1_Radio
     {
         category = RadioMagic,
         is3D = true,
         clip
         {
-            file = media/sound/FM_Noon1EN_StereoCabin.ogg,
+            file = media/sound/FM_Noon1_Radio.ogg,
             distanceMin = 8,
             distanceMax = 45,
         }
     }
-    sound FM_Noon2_Radio
+    sound FM_Noon1_Tape
     {
         category = RadioMagic,
         is3D = true,
         clip
         {
-            file = media/sound/FM_Noon2_Radio.ogg,
+            file = media/sound/FM_Noon1_Tape.ogg,
             distanceMin = 8,
             distanceMax = 45,
         }
     }
-    sound FM_Noon2_RadioFar
+    sound FM_Noon1_Stereo
     {
         category = RadioMagic,
         is3D = true,
         clip
         {
-            file = media/sound/FM_Noon2_RadioFar.ogg,
+            file = media/sound/FM_Noon1_Stereo.ogg,
             distanceMin = 8,
             distanceMax = 45,
         }
     }
-    sound FM_Noon2_RadioCabin
+    sound FM_Noon1_Far
     {
         category = RadioMagic,
         is3D = true,
         clip
         {
-            file = media/sound/FM_Noon2_RadioCabin.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound FM_Noon2_Tape
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Noon2_Tape.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound FM_Noon2_TapeFar
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Noon2_TapeFar.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound FM_Noon2_TapeCabin
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Noon2_TapeCabin.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound FM_Noon2_Stereo
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Noon2_Stereo.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound FM_Noon2_StereoFar
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Noon2_StereoFar.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound FM_Noon2_StereoCabin
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Noon2_StereoCabin.ogg,
+            file = media/sound/FM_Noon1_Far.ogg,
             distanceMin = 8,
             distanceMax = 45,
         }
@@ -1892,28 +803,6 @@ module Base
             distanceMax = 45,
         }
     }
-    sound FM_Noon2EN_RadioFar
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Noon2EN_RadioFar.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound FM_Noon2EN_RadioCabin
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Noon2EN_RadioCabin.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
     sound FM_Noon2EN_Tape
     {
         category = RadioMagic,
@@ -1921,28 +810,6 @@ module Base
         clip
         {
             file = media/sound/FM_Noon2EN_Tape.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound FM_Noon2EN_TapeFar
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Noon2EN_TapeFar.ogg,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound FM_Noon2EN_TapeCabin
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/FM_Noon2EN_TapeCabin.ogg,
             distanceMin = 8,
             distanceMax = 45,
         }
@@ -1958,24 +825,57 @@ module Base
             distanceMax = 45,
         }
     }
-    sound FM_Noon2EN_StereoFar
+    sound FM_Noon2EN_Far
     {
         category = RadioMagic,
         is3D = true,
         clip
         {
-            file = media/sound/FM_Noon2EN_StereoFar.ogg,
+            file = media/sound/FM_Noon2EN_Far.ogg,
             distanceMin = 8,
             distanceMax = 45,
         }
     }
-    sound FM_Noon2EN_StereoCabin
+    sound FM_Noon2_Radio
     {
         category = RadioMagic,
         is3D = true,
         clip
         {
-            file = media/sound/FM_Noon2EN_StereoCabin.ogg,
+            file = media/sound/FM_Noon2_Radio.ogg,
+            distanceMin = 8,
+            distanceMax = 45,
+        }
+    }
+    sound FM_Noon2_Tape
+    {
+        category = RadioMagic,
+        is3D = true,
+        clip
+        {
+            file = media/sound/FM_Noon2_Tape.ogg,
+            distanceMin = 8,
+            distanceMax = 45,
+        }
+    }
+    sound FM_Noon2_Stereo
+    {
+        category = RadioMagic,
+        is3D = true,
+        clip
+        {
+            file = media/sound/FM_Noon2_Stereo.ogg,
+            distanceMin = 8,
+            distanceMax = 45,
+        }
+    }
+    sound FM_Noon2_Far
+    {
+        category = RadioMagic,
+        is3D = true,
+        clip
+        {
+            file = media/sound/FM_Noon2_Far.ogg,
             distanceMin = 8,
             distanceMax = 45,
         }

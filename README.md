@@ -2,7 +2,7 @@
 
 [English](#english) · [Español](#español) · [Music pack guide / Guía de packs](ALBUMS.md)
 
-[Downloads / Descargas](https://github.com/Shnimlz/RadioMagic/releases/latest) · **RadioMagic-42.23.zip** (game / juego) · **RadioMagic-AlbumKit-Linux.tar.gz** (creators / creadores)
+[Downloads / Descargas](https://github.com/Shnimlz/RadioMagic/releases/latest) · **RadioMagic-42.23.zip** (game / juego) · **RadioMagicStudio** (Windows / Linux) · **RadioMagic-AlbumKit-Linux.tar.gz** (CLI)
 
 ## English
 
@@ -103,11 +103,9 @@ Para definir una excepción, añade una línea en RadioMagicAnalog/42/media/lua/
 
 
 
-Radio Mode mezcla en mono y Warm Tape conserva estéreo reducido. En el coche, las ventanas cerradas refuerzan los graves y suavizan los agudos. El porcentaje de cabina indica la mezcla aplicada. Una ventana rota o sin cristal cuenta como abierta. El capó y la cajuela no intervienen. Una puerta lateral abierta o todas las ventanillas abiertas devuelven la mezcla normal. El juego consulta el vehículo cada 100 ms y suaviza una transición completa en 400 ms. Desde fuera, una cabina cerrada atenúa el sonido y deja pasar menos agudos. Original conserva la grabación sin estos cambios y sigue atenuándose con la distancia.
+Radio Mode mezcla en mono (16 kHz) y Warm Tape conserva estéreo reducido (24 kHz). Stereo conserva ancho completo (32 kHz) y Original conserva la grabación sin coloreado. Desde fuera de un vehículo, una cabina cerrada atenúa el sonido y mezcla hacia la capa lejana compartida (`Far`, paso bajo de 1450 Hz en mono a 16 kHz). Una ventana rota o sin cristal cuenta como abierta; el capó y la cajuela no intervienen. Una puerta lateral abierta o todas las ventanillas abiertas eliminan el aislamiento de cabina. El juego consulta el vehículo cada 100 ms y suaviza una transición completa en 400 ms.
 
-Para probarlo, deja el coche estacionado con la radio encendida y reproduce una pista. Baja una ventanilla y observa el porcentaje. Abre las demás y comprueba que llega a cero, cierra todas y compara. Baja del vehículo, aléjate y regresa. La cabina usa audio 2D centrado y el exterior usa sonido 3D. El medidor exterior indica ganancia antes de la atenuación adicional de FMOD.
-
-El generador Rust usa axAudio DspChain a 48 kHz. Cada pista tiene un original y tres capas para cada preset analógico. La capa de cabina se obtiene antes del filtro de graves de Radio Mode, baja el corte de 250 a 155 Hz y aplica filtros de estantería (+2 dB a 120 Hz y −1.5 dB en agudos). Warm Tape conserva el corte de 50 Hz. La capa lejana usa paso bajo de 1450 Hz y 15 % de señal directa. Las capas se lanzan en el mismo ciclo. El motor puede introducir desfase entre archivos. Lua ajusta las ganancias durante la partida, sin ejecutar Rust en PZ.
+El generador Rust usa axAudio DspChain a 48 kHz y exporta cinco capas por tema (`Clean`, `Radio`, `Tape`, `Stereo` y una capa `Far` compartida). Los packs externos antiguos de diez capas (`*Far` por preset y `*Cabin`) siguen funcionando por compatibilidad automática; si quieres reactivar la tercera capa `*Cabin` en packs antiguos con mezcla completa, establece `RadioMagicFM.cabinLayer = true`. Con `Low CPU audio` desactivado, Radio Magic precarga la siguiente canción de FM de forma escalonada (una capa por ciclo antes del fundido) para no apilar decodificaciones en un mismo fotograma. Lua ajusta las ganancias durante la partida, sin ejecutar Rust en PZ.
 
 ## Entorno y zombis
 
@@ -163,42 +161,77 @@ La simulación usa Lua 5.4 o posterior y los scripts de PZ instalados. Kahlua co
 
 El [Album Kit y las herramientas](LICENSE-MIT) conservan la licencia MIT. Las cinco demos son de [DURU-AI bajo CC0 1.0](https://github.com/uncle-sheepsky/duru-ai-cc0-bgm). axAudio y los recursos del juego conservan sus propias condiciones.
 
-## Low CPU audio / Audio ligero
+## Server performance profiles & Low CPU audio / Perfiles de servidor y audio ligero
 
-The five built-in tracks use 16-bit PCM WAV to reduce first-play pauses. Both modules together need about 800 MiB installed. Third-party OGG packs can still pause on first play. Update the server and clients together and keep the same pack order so an FM handover preserves the remaining shuffled tracks.
+The five built-in demos use a 5-layer hybrid layout (~83 MiB total installed): `Radio` and shared `Far` ship as 16 kHz mono WAV (~1 ms open, 6.8 MiB RAM per ~3.5 min track), while `Clean`, `Tape` (24 kHz) and `Stereo` (32 kHz) ship as OGG. New Album Kit / Studio packs export 5 layers per song (`Clean`, `Radio`, `Tape`, `Stereo`, shared `Far`), and existing 10-layer packs remain compatible automatically. Clients cap concurrent remote vehicles to the 6 nearest (`RadioMagicFM.maxRemoteSessions = 6`) and use `stopSoundLocal` to avoid redundant stop packets.
 
-Las cinco demos usan WAV PCM de 16 bits para reducir las pausas de la primera reproducción. Ambos módulos ocupan unos 800 MiB instalados. Los packs externos en OGG aún pueden provocar pausas. Actualiza el servidor y los clientes juntos y conserva el orden de los packs para mantener la cola aleatoria durante el relevo de FM.
+Las cinco demos integradas usan un diseño híbrido de cinco capas (~83 MiB instalados en total): `Radio` y la capa compartida `Far` van en WAV mono de 16 kHz (~1 ms de apertura, 6,8 MiB de RAM por tema de ~3,5 min), mientras que `Clean`, `Tape` (24 kHz) y `Stereo` (32 kHz) van en OGG. Los packs nuevos del Album Kit y Studio exportan cinco capas por canción y los packs antiguos de diez capas siguen funcionando sin cambios. En multijugador cada cliente limita las radios remotas simultáneas a los 6 vehículos más cercanos (`RadioMagicFM.maxRemoteSessions = 6`) y usa `stopSoundLocal` para no enviar paquetes sobrantes al servidor.
 
-**Enabled by default.** One layer per source keeps distance and isolation
-while fixing the filter at track start and disabling FM crossfades. Disable
-**Sandbox → Radio Magic → Low CPU audio** for full mixing. Zombie attraction
-is independent. Existing explicit values take precedence.
+**Enabled by default (`LowCPU = true`).** One layer per source keeps distance,
+walls and cabin isolation while disabling FM crossfades and mid-track EQ swaps.
+Disable **Sandbox → Radio Magic → Low CPU audio** for 2-layer mixing (`Near` +
+`Far`), equal-power FM crossfades and staggered 1-layer-per-tick FM preloading.
 
-**Activo por defecto.** Cada fuente usa una capa. Se conservan la distancia
-y el aislamiento. El filtro se elige al inicio de la pista y se desactivan
-los fundidos de FM. Para recuperar la mezcla completa desmarca **Sandbox →
-Radio Magic → Audio ligero**. La atracción de zombis se configura por separado.
+**Activo por defecto (`LowCPU = true`).** Una capa por fuente conserva
+distancia, paredes y aislamiento de cabina, y desactiva los fundidos FM.
+Desmarca **Sandbox → Radio Magic → Audio ligero** para mezcla de dos capas
+(`Near` + `Far`), fundidos FM y precarga escalonada de una capa por ciclo.
+
+### Recommended server settings / Configuración recomendada por tipo de servidor
+
+| Profile / Perfil | `LowCPU` | `Preset` | Notes / Notas |
+|---|---:|---:|---|
+| **Light / Roleplay (8–16 GB clients)** | `true` | `1` (Radio Mode) | 1 layer (16 kHz mono), ~6.8 MiB FMOD RAM per 3.5 min track (~400 MiB for 60 tracks). Minimal hitches and RAM. |
+| **Balanced / RP (16+ GB clients)** | `false` | `1` or `4` | 2 layers (`Near` + shared `Far`), FM crossfades, staggered preloading. |
+| **High-performance / Immersion** | `false` | `4` (By vehicle) | Vehicle profiles (`Radio`/`Tape`/`Stereo`) + shared `Far` + crossfades. |
+
+> **Heavy servers note (50+ players, huge modlists, 100+ songs, multi-hour sessions):**
+> Project Zomboid 42.23 loads every file-based audio clip synchronously via `FMODManager.loadSound` and keeps the decoded PCM sample cached in native FMOD memory (`fileToSoundMap`) until the player restarts the game. Pure Lua cannot stream files or free that cache. On heavy servers:
+> - Keep `LowCPU = true` and `Preset = 1` (`Radio Mode`) so clients cache one 16 kHz mono layer (~6.8 MiB/track) instead of multiple 32–48 kHz copies per car preset.
+> - Prefer v0.2 5-layer packs (or rebuild legacy 48 kHz packs with the updated Studio/Album Kit). Legacy 48 kHz stereo packs can accumulate 2.5–6+ GiB of native FMOD RAM over long sessions with `LowCPU = false`.
+> - Curate seasonal playlists (e.g. 40–100 tracks) rather than mounting hundreds of tracks at once, and advise players with 8–16 GB RAM to restart the client between long sessions.
+>
+> **Nota para servidores pesados (50+ jugadores, listas grandes de mods, 100+ canciones, sesiones largas):**
+> Project Zomboid 42.23 carga todo audio basado en archivos de forma síncrona mediante `FMODManager.loadSound` y mantiene el PCM decodificado en memoria nativa de FMOD (`fileToSoundMap`) hasta que el jugador cierra el juego. Desde Lua puro no es posible hacer streaming ni liberar esa caché. En servidores pesados:
+> - Mantén `LowCPU = true` y `Preset = 1` (`Radio Mode`) para que cada cliente cachee una sola capa mono de 16 kHz (~6,8 MiB/tema) en lugar de varias copias de 32–48 kHz según el coche.
+> - Usa packs optimizados de 5 capas (o reexporta packs antiguos de 48 kHz con Studio o el Album Kit actualizado). Los packs antiguos de 48 kHz estéreo pueden acumular 2,5–6+ GiB de RAM nativa en sesiones largas con `LowCPU = false`.
+> - Limita el catálogo activo por temporada (p. ej. 40–100 temas) en vez de activar cientos a la vez, y recomienda reiniciar el cliente tras sesiones de varias horas en equipos con 8–16 GB de RAM.
+
+### Debug monitor (`-debug` only) / Monitor de depuración (solo en `-debug`)
+
+When Project Zomboid runs with `-debug`, Radio Magic displays a single diagnostic line for **Radio Magic only** (zero overhead and hidden in normal play):
+
+- **Client HUD & `RMPlayer.debugStats()`:** main-thread wall time spent inside Radio Magic callbacks + synchronous FMOD loads (`Lua+Load ms/s`, `%` of 1 core, 10 s peak `pk`, last cold load `Load`), active sessions (`Sess`), active FMOD channels (`Ch`), and Radio Magic's cached FMOD audio RAM (`AudioRAM` exact from `RadioMagicAudioBytes` for v0.2 assets; marked `AudioRAM~` with `N est` when legacy packs without metadata are loaded).
+- **Server (`RadioMagicServerStats()` & `[RadioMagic DBG]` every 30 s when active):** server Lua wall time (`ms/s`, `%`, peak), active convoy sessions, listener count, and rate-limiter buckets.
+- **Engine limit:** PZ's Lua API cannot read FMOD's native background audio-mixing thread CPU or isolate Radio Magic's tiny Lua table allocations from the shared JVM heap (`collectgarbage("count")` reports the whole game heap and is intentionally not used).
+
+Con Project Zomboid en modo `-debug`, Radio Magic muestra una línea de diagnóstico **exclusiva del mod** (oculta y sin coste fuera de `-debug`):
+
+- **HUD cliente y `RMPlayer.debugStats()`:** tiempo de hilo principal dentro de callbacks de Radio Magic + cargas síncronas de FMOD (`Lua+Load ms/s`, `%` de 1 núcleo, pico de 10 s `pk`, última carga fría `Load`), sesiones activas (`Sess`), canales FMOD activos (`Ch`) y RAM de audio cacheada por Radio Magic (`AudioRAM` exacta mediante `RadioMagicAudioBytes` en contenido v0.2; marcada `AudioRAM~` con `N est` si hay packs antiguos sin metadatos).
+- **Servidor (`RadioMagicServerStats()` y línea `[RadioMagic DBG]` cada 30 s con actividad):** tiempo Lua del servidor (`ms/s`, `%`, pico), sesiones de convoy activas, oyentes y cubetas del limitador.
+- **Límite del motor:** Lua en PZ no expone la CPU del hilo nativo de mezcla de FMOD ni permite aislar las tablas Lua de un mod dentro del heap JVM compartido (`collectgarbage("count")` mide todo el juego y no se usa).
 
 ### Dedicated server / Servidor dedicado
 
 Stop the server and back up the active profile's `<name>_SandboxVars.lua`.
 On GPORTAL use FTP and look for `world_SandboxVars.lua`. Inside `SandboxVars`,
-edit only `LowCPU` in the existing `RadioMagic` table. If absent, add the
-following section before the final brace, with a comma after the previous
+edit `LowCPU` and `Preset` in the existing `RadioMagic` table. If absent, add
+the following section before the final brace, with a comma after the previous
 entry. Save and restart. Use matching mod versions on all clients.
 
 Detén el servidor y respalda el archivo `<nombre>_SandboxVars.lua` del perfil
 activo. En [GPORTAL](https://www.g-portal.com/wiki/en/how-do-i-activate-the-in-game-map-on-my-project-zomboid-server/)
 usa FTP y busca `world_SandboxVars.lua`. Dentro de `SandboxVars`, si ya existe
-`RadioMagic`, cambia solo `LowCPU`. Si falta la sección, añade este bloque antes
-de la última llave y comprueba que la entrada anterior termine en coma.
+`RadioMagic`, ajusta `LowCPU` y `Preset`. Si falta la sección, añade este bloque
+antes de la última llave y comprueba que la entrada anterior termine en coma.
 
 ```lua
 RadioMagic = {
-    LowCPU = true,
+    Preset = 1, -- 1 Radio Mode (recommended for light/heavy servers), 4 By vehicle
+    LowCPU = true, -- true = 1 layer (lightweight), false = 2 layers + crossfade
+    ZombieAttraction = true,
 },
 ```
 
-`true` = lightweight / ligero. `false` = full mix / mezcla completa.
 Guarda, reinicia y comprueba que todos usen la misma versión. Un valor
-explícito previo se conserva. No hay mediciones de CPU con usuarios reales.
+explícito previo se conserva.

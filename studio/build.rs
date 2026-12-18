@@ -21,7 +21,10 @@ fn main() {
     }
     fs::write(
         out.parent().unwrap().join("bindings.rs"),
-        format!("#[path={:?}] mod dsp;", out.join("mod.rs")),
+        format!(
+            "#[allow(clippy::all, clippy::pedantic)]\n#[path={:?}] mod dsp;",
+            out.join("mod.rs")
+        ),
     )
     .unwrap();
 }

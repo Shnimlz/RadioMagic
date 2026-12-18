@@ -8,6 +8,111 @@ local sessions = {}
 local original = {label="Original", suffix="Clean"}
 local trays = {}
 
+-- Process-lifetime mirror of PZ's FMODManager.fileToSoundMap for Radio Magic
+-- handles only. PZ never releases cached FileSound entries until process exit.
+local audioCache = { loaded = {}, bytes = 0, count = 0, estimated = 0 }
+local dbg = {
+    winStart = 0,
+    winWorkMs = 0,
+    rateMsPerSec = 0,
+    peakMs = 0,
+    peakAt = 0,
+    lastLoadMs = 0,
+    lastLoadName = nil,
+}
+local nextPreloadAt = 0
+
+local function debugEnabled()
+    if getDebug then return getDebug() == true end
+    if isDebugEnabled then return isDebugEnabled() == true end
+    return false
+end
+
+local function hasSound(name)
+    if GameSounds and GameSounds.isKnownSound then
+        return GameSounds.isKnownSound(name)
+    end
+    return nil
+end
+
+local function stopHandle(emitter, handle)
+    if not handle or handle == 0 then return end
+    if emitter.stopSoundLocal then
+        emitter:stopSoundLocal(handle)
+    else
+        emitter:stopSound(handle)
+    end
+end
+
+local function estimateAudioBytes(name)
+    if RadioMagicAudioBytes and RadioMagicAudioBytes[name] then
+        return RadioMagicAudioBytes[name], false
+    end
+    local trackId = string.match(name, "^RM_(%w+)_")
+    local durMs = trackId and RadioMagicDurations and RadioMagicDurations[trackId]
+    if durMs and durMs > 0 then
+        local mono = string.match(name, "Far$") ~= nil
+        local rate = string.match(name, "_RadioFar$") and 16000 or 48000
+        local ch = mono and 1 or 2
+        return math.floor((durMs / 1000) * rate * ch * 2 + 0.5), true
+    end
+    if string.match(name, "^FM_") then
+        return 96000, true
+    end
+    return 0, true
+end
+
+local function recordLoaded(name)
+    if not name or audioCache.loaded[name] then return false end
+    local bytes, est = estimateAudioBytes(name)
+    audioCache.loaded[name] = { bytes = bytes, estimated = est }
+    audioCache.bytes = audioCache.bytes + bytes
+    audioCache.count = audioCache.count + 1
+    if est then audioCache.estimated = audioCache.estimated + 1 end
+    return true
+end
+
+local function recordWork(dt, now)
+    if dt < 0 then dt = 0 end
+    if dbg.winStart == 0 or now < dbg.winStart then
+        dbg.winStart = now
+        dbg.winWorkMs = dt
+    else
+        dbg.winWorkMs = dbg.winWorkMs + dt
+        local span = now - dbg.winStart
+        if span >= 2000 then
+            dbg.rateMsPerSec = dbg.winWorkMs * 1000 / span
+            dbg.winStart = now
+            dbg.winWorkMs = 0
+        end
+    end
+    if dt >= dbg.peakMs or now - dbg.peakAt >= 10000 or now < dbg.peakAt then
+        dbg.peakMs = dt
+        dbg.peakAt = now
+    end
+end
+
+local function recordLoadTime(dt, name)
+    if dt < 0 then dt = 0 end
+    dbg.lastLoadMs = dt
+    dbg.lastLoadName = name
+end
+
+local function resolveFar(clipBase, track, mode, sound)
+    if not mode.distanceEQ then return nil end
+    local shared = clipBase and (clipBase .. "_Far") or ("RM_" .. track .. "_Far")
+    local legacy = sound .. "Far"
+    local knownShared = hasSound(shared)
+    if knownShared == true then return shared end
+    local knownLegacy = hasSound(legacy)
+    if knownLegacy == true then return legacy end
+    if knownShared == nil then
+        if RadioMagicAudioBytes and RadioMagicAudioBytes[shared] then return shared end
+        return legacy
+    end
+    return nil
+end
+
 -- In MP the disc remains in the authoritative inventory. A local tray is
 -- valid only while its owner carries the selected disc.
 function RM.data(player, item)
@@ -122,9 +227,9 @@ local function muteTuner(s)
 end
 
 local function stopLayers(s)
-    s.emitter:stopSound(s.near)
-    if s.far then s.emitter:stopSound(s.far) end
-    if s.cabin then s.emitter:stopSound(s.cabin) end
+    stopHandle(s.emitter, s.near)
+    if s.far then stopHandle(s.emitter, s.far) end
+    if s.cabin then stopHandle(s.emitter, s.cabin) end
 end
 
 function RM.stop(d)
@@ -280,20 +385,30 @@ local function play(d, remote, station, outgoing, fadeMs, programme)
     local emitter = d.car and d.car:getEmitter() or getWorld():getFreeEmitter(source:getX(), source:getY(), source:getZ())
     local mode = RM.mode(d)
     local clip = station and station.clip
-    if clip and getText("UI_RadioMagic_Language") ~= "ES" then clip = clip .. "EN" end
-    if clip and mode.suffix ~= "Clean" then clip = clip .. "_" .. mode.suffix end
-    local sound = clip or ("RM_" .. track .. "_" .. mode.suffix)
-    -- Keep one FM channel alive across changes between 2D and 3D.
+    local clipBase = clip
+    if clipBase and getText("UI_RadioMagic_Language") ~= "ES" then clipBase = clipBase .. "EN" end
+    local sound
+    if clipBase then
+        sound = mode.suffix ~= "Clean" and (clipBase .. "_" .. mode.suffix) or clipBase
+    else
+        sound = "RM_" .. track .. "_" .. mode.suffix
+    end
+    -- Keep one channel in LowCPU mode without swapping to Cabin (avoids double FMOD RAM).
     local lowCPU = not (SandboxVars and SandboxVars.RadioMagic and SandboxVars.RadioMagic.LowCPU == false)
     local single = lowCPU or (station and RadioMagicFM.singleLayer == true)
-    if single and d.car and d.player:getVehicle() == d.car and mode.cabin and RM.seal(d.car) >= 0.5 then
-        sound = sound .. "Cabin"
-    end
     -- playSound would also broadcast each layer as an independent world
     -- sound in multiplayer. Keep all mix channels local to the listener.
     local function start(name)
-        if isClient() then return emitter:playSoundImpl(name, false, nil) end
-        return emitter:playSound(name)
+        local cold = not audioCache.loaded[name]
+        local t0 = (cold and debugEnabled()) and getTimestampMs() or nil
+        local handle
+        if isClient() then handle = emitter:playSoundImpl(name, false, nil)
+        else handle = emitter:playSound(name) end
+        if handle and handle ~= 0 then
+            recordLoaded(name)
+            if t0 then recordLoadTime(getTimestampMs() - t0, name) end
+        end
+        return handle
     end
     local started = station and getTimestampMs()
     local near = start(sound)
@@ -303,14 +418,20 @@ local function play(d, remote, station, outgoing, fadeMs, programme)
     end
     local s = {device=d, emitter=emitter, near=near, mode=mode, remote=remote, station=station}
     if (d.car or d.world) and mode.distanceEQ and not single then
-        local far = start(sound .. "Far")
-        if far and far ~= 0 then s.far = far end
+        local farName = resolveFar(clipBase, track, mode, sound)
+        if farName then
+            local far = start(farName)
+            if far and far ~= 0 then s.far = far end
+        end
     end
-    if d.car and mode.cabin and not single then
-        local cabin = start(sound .. "Cabin")
-        if cabin and cabin ~= 0 then
-            s.cabin = cabin
-            emitter:set3D(cabin, false)
+    if d.car and mode.cabin and not single and RadioMagicFM.cabinLayer == true then
+        local cabinName = sound .. "Cabin"
+        if hasSound(cabinName) ~= false then
+            local cabin = start(cabinName)
+            if cabin and cabin ~= 0 then
+                s.cabin = cabin
+                emitter:set3D(cabin, false)
+            end
         end
     end
     if started and getTimestampMs()-started >= 50 then
@@ -404,14 +525,46 @@ local function resumeProgramme(msg, state)
     return show
 end
 
+-- Local receiver. Keep the programme cursor separate from the physical tray.
+RadioMagicFM = RadioMagicFM or {channel=RMAcoustics.fmChannel, singleLayer=false, crossfadeMs=4000, gapMs=850, every=2}
+if RadioMagicFM.cabinLayer == nil then RadioMagicFM.cabinLayer = false end
+if RadioMagicFM.preload == nil then RadioMagicFM.preload = true end
+if RadioMagicFM.maxRemoteSessions == nil then RadioMagicFM.maxRemoteSessions = 6 end
+
+local function admitRemote(car, player)
+    local cap = RadioMagicFM.maxRemoteSessions
+    if not cap or cap <= 0 then return true end
+    local count, farthest, farDist = 0, nil, -1
+    for _, existing in pairs(sessions) do
+        if existing.remote then
+            count = count + 1
+            local dist = distance(existing.device)
+            if dist > farDist then
+                farthest, farDist = existing, dist
+            end
+        end
+    end
+    if count < cap then return true end
+    local incomingDist = distance({car=car, player=player})
+    if farthest and incomingDist < farDist then
+        RM.stop(farthest.device)
+        return true
+    end
+    return false
+end
+
 -- Only the current owner sends controls. Other clients
 -- render an already-loaded nearby vehicle, without touching its inventory.
 Events.OnServerCommand.Add(function(module, cmd, msg)
     if module ~= "RadioMagic" or not isClient() or not msg then return end
+    local t0 = debugEnabled() and getTimestampMs() or nil
     local car = getVehicleById(msg.vehicle)
     local part = car and car:getPartById("Radio")
     local item = part and part:getInventoryItem()
-    if not item then return end
+    if not item then
+        if t0 then recordWork(getTimestampMs() - t0, getTimestampMs()) end
+        return
+    end
     local s = sessions[item]
     if cmd == "start" and s and s.station and not s.remote then
         s.broadcast = nil
@@ -422,9 +575,14 @@ Events.OnServerCommand.Add(function(module, cmd, msg)
     local overlap = s and s.remote and s.station and msg.fm and msg.previous
         and s.remote.owner == (msg.previousOwner or msg.owner) and s.remote.token == msg.previous
     if cmd == "start" and (not s or overlap) and part:getDeviceData() then
+        local listener = getSpecificPlayer(0)
+        if not overlap and not admitRemote(car, listener) then
+            if t0 then recordWork(getTimestampMs() - t0, getTimestampMs()) end
+            return
+        end
         for index,id in ipairs(RadioMagicTracks) do
             if id == msg.track then
-                local d = RM.device(getSpecificPlayer(0), item, part)
+                local d = RM.device(listener, item, part)
                 local station
                 if msg.fm then
                     station = {index=index, clip=msg.clip}
@@ -432,6 +590,7 @@ Events.OnServerCommand.Add(function(module, cmd, msg)
                     d.data = {rmCD=id}
                 end
                 play(d, {token=msg.token, owner=msg.owner, heard=getTimestampMs()}, station, overlap and s or nil, msg.fadeMs)
+                if t0 then recordWork(getTimestampMs() - t0, getTimestampMs()) end
                 return
             end
         end
@@ -456,10 +615,8 @@ Events.OnServerCommand.Add(function(module, cmd, msg)
         end
         RM.stop(s.device)
     end
+    if t0 then recordWork(getTimestampMs() - t0, getTimestampMs()) end
 end)
-
--- Local receiver. Keep the programme cursor separate from the physical tray.
-RadioMagicFM = RadioMagicFM or {channel=RMAcoustics.fmChannel, singleLayer=false, crossfadeMs=4000, gapMs=850, every=2}
 
 local function validQueue(queue, count)
     if type(queue) ~= "table" or #queue == 0 or #queue > count then return false end
@@ -548,6 +705,68 @@ local function attached(d)
     return RM.carried(d.player, d.item)
 end
 
+local function warmSound(emitter, name)
+    if not name or audioCache.loaded[name] or hasSound(name) == false then return false end
+    local t0 = debugEnabled() and getTimestampMs() or nil
+    local handle
+    if emitter.playSoundImpl then
+        handle = emitter:playSoundImpl(name, false, nil)
+    else
+        handle = emitter:playSound(name)
+    end
+    if handle and handle ~= 0 then
+        emitter:setVolume(handle, 0)
+        stopHandle(emitter, handle)
+        recordLoaded(name)
+        if t0 then recordLoadTime(getTimestampMs() - t0, name) end
+        return true
+    end
+    return false
+end
+
+-- Pure-Lua staggered preload: warm at most 1 uncached layer per tick (>=500 ms
+-- spacing) before an FM crossfade so multi-layer OGG decodes do not stack.
+local function preloadNext(s, cfg, now)
+    if s.remote or not s.station or s.station.clip or s.outgoing or not s.duration then return end
+    if now < nextPreloadAt then return end
+    local lowCPU = not (SandboxVars and SandboxVars.RadioMagic and SandboxVars.RadioMagic.LowCPU == false)
+    if lowCPU or cfg.singleLayer == true then return end
+    local d = s.device
+    local radio = d.radio
+    if not radio or distance(d) >= RMAcoustics.reach(radio:getDeviceVolume()) then return end
+    local show = d.data.rmProgramme
+    local count = #RadioMagicTracks
+    if not show or show.total ~= count or not validQueue(show.queue, count) then return end
+    local slot, day = currentSlot()
+    if show.day ~= day or show.slot ~= slot then return end
+    if cfg.every > 0 and show.count >= cfg.every then return end
+    local nextId = RadioMagicTracks[show.queue[#show.queue]]
+    if not nextId or nextId == s.track or not RadioMagicDurations then return end
+    local nextDuration = RadioMagicDurations[nextId]
+    if not nextDuration then return end
+    local fadeMs = math.min(cfg.crossfadeMs, s.duration / 2, nextDuration / 2)
+    local remaining = s.duration - s.elapsed
+    if remaining <= fadeMs + 150 or remaining > fadeMs + 2400 then return end
+    local mode = s.mode
+    local base = "RM_" .. nextId .. "_" .. mode.suffix
+    local candidates = { base }
+    if (d.car or d.world) and mode.distanceEQ then
+        local farName = resolveFar(nil, nextId, mode, base)
+        if farName then table.insert(candidates, farName) end
+    end
+    if d.car and mode.cabin and cfg.cabinLayer == true then
+        table.insert(candidates, base .. "Cabin")
+    end
+    for _, name in ipairs(candidates) do
+        if not audioCache.loaded[name] and hasSound(name) ~= false then
+            if warmSound(s.emitter, name) then
+                nextPreloadAt = now + 500
+                return
+            end
+        end
+    end
+end
+
 local function updateReceiver(state, now)
     local d = state.device
     local radio = d.radio
@@ -566,9 +785,14 @@ local function updateReceiver(state, now)
         end
         return
     end
-    if active and (active.station ~= state or active.outgoing or not active.duration
-        or cfg.crossfadeMs <= 0 or active.elapsed < active.duration - cfg.crossfadeMs
-        or not active.emitter:isPlaying(active.near)) then return end
+    if active then
+        if active.station ~= state or active.outgoing or not active.duration
+            or not active.emitter:isPlaying(active.near) then return end
+        if cfg.preload ~= false then
+            preloadNext(active, cfg, now)
+        end
+        if cfg.crossfadeMs <= 0 or active.elapsed < active.duration - cfg.crossfadeMs then return end
+    end
     if isClient() and d.car then
         local driver = d.car:getDriver()
         if not state.control and (d.player:getVehicle() ~= d.car or (driver and driver ~= d.player)) then return end
@@ -602,7 +826,44 @@ local function tune(player)
     end
 end
 
+local function countSessionChannels(s)
+    local n = 0
+    if s.near then n = n + 1 end
+    if s.far then n = n + 1 end
+    if s.cabin then n = n + 1 end
+    return n
+end
+
+-- Mod-only diagnostics (active in debug mode): Radio Magic main-thread Lua+load
+-- wall time and FMOD audio RAM cached by Radio Magic handles (excludes other mods).
+function RM.debugStats()
+    local sessCount, remoteCount, chanCount, recvCount = 0, 0, 0, 0
+    for _, s in pairs(sessions) do
+        sessCount = sessCount + 1
+        if s.remote then remoteCount = remoteCount + 1 end
+        chanCount = chanCount + countSessionChannels(s)
+        if s.outgoing then chanCount = chanCount + countSessionChannels(s.outgoing) end
+    end
+    for _ in pairs(receivers) do recvCount = recvCount + 1 end
+    return {
+        luaMsPerSec = dbg.rateMsPerSec,
+        luaCpuPct = dbg.rateMsPerSec / 10,
+        peakTickMs = dbg.peakMs,
+        lastLoadMs = dbg.lastLoadMs,
+        lastLoadName = dbg.lastLoadName,
+        audioRamBytes = audioCache.bytes,
+        audioRamMiB = audioCache.bytes / 1048576,
+        cachedSounds = audioCache.count,
+        estimatedSounds = audioCache.estimated,
+        sessions = sessCount,
+        remoteSessions = remoteCount,
+        channels = chanCount,
+        receivers = recvCount,
+    }
+end
+
 Events.OnPlayerUpdate.Add(function(player)
+    local t0 = debugEnabled() and getTimestampMs() or nil
     for _, s in pairs(sessions) do
         local d = s.device
         if d.player == player then
@@ -647,12 +908,19 @@ Events.OnPlayerUpdate.Add(function(player)
         end
     end
     tune(player)
+    if t0 then recordWork(getTimestampMs() - t0, getTimestampMs()) end
 end)
-Events.OnGameStart.Add(function() sessions, trays, receivers, nextCheck = {}, {}, {}, {} end)
+Events.OnGameStart.Add(function()
+    sessions, trays, receivers, nextCheck = {}, {}, {}, {}
+    nextPreloadAt = 0
+    dbg.winStart, dbg.winWorkMs, dbg.rateMsPerSec, dbg.peakMs, dbg.peakAt = 0, 0, 0, 0, 0
+end)
 
 -- The stock radio window closes at ten tiles. Keep the nearest playing
 -- vehicle readable beyond that range, without keeping its controls open.
 Events.OnPostUIDraw.Add(function()
+    local isDbg = debugEnabled()
+    local t0 = isDbg and getTimestampMs() or nil
     local nearest
     for _, s in pairs(sessions) do
         if s.device.car and s.distance > 0 and s.lastNear + s.lastFar > 0
@@ -660,12 +928,28 @@ Events.OnPostUIDraw.Add(function()
             nearest = s
         end
     end
-    if not nearest then return end
-    local index = nearest.device.player:getPlayerNum()
-    local x = getPlayerScreenLeft(index) + getPlayerScreenWidth(index)/2
-    local y = getPlayerScreenTop(index) + getPlayerScreenHeight(index) - 68
-    local level = math.floor(100*(nearest.lastNear + nearest.lastFar) + 0.5)
-    local text = "Radio Magic   /   " .. math.floor(nearest.distance) .. " " .. getText("UI_RadioMagic_Tiles") .. "   /   " .. level .. "%"
-    getTextManager():DrawStringCentre(UIFont.Small, x+1, y+1, text, 0, 0, 0, 1)
-    getTextManager():DrawStringCentre(UIFont.Small, x, y, text, 0.65, 1, 0.8, 1)
+    if nearest then
+        local index = nearest.device.player:getPlayerNum()
+        local x = getPlayerScreenLeft(index) + getPlayerScreenWidth(index)/2
+        local y = getPlayerScreenTop(index) + getPlayerScreenHeight(index) - 68
+        local level = math.floor(100*(nearest.lastNear + nearest.lastFar) + 0.5)
+        local text = "Radio Magic   /   " .. math.floor(nearest.distance) .. " " .. getText("UI_RadioMagic_Tiles") .. "   /   " .. level .. "%"
+        getTextManager():DrawStringCentre(UIFont.Small, x+1, y+1, text, 0, 0, 0, 1)
+        getTextManager():DrawStringCentre(UIFont.Small, x, y, text, 0.65, 1, 0.8, 1)
+    end
+    if isDbg and getSpecificPlayer and getSpecificPlayer(0) and getPlayerScreenLeft and getTextManager then
+        local st = RM.debugStats()
+        local ramTag = st.estimatedSounds > 0
+            and string.format("AudioRAM~: %.1f MiB (%d, %d est)", st.audioRamMiB, st.cachedSounds, st.estimatedSounds)
+            or string.format("AudioRAM: %.1f MiB (%d)", st.audioRamMiB, st.cachedSounds)
+        local line = string.format(
+            "RM DBG | Lua+Load: %.1fms/s (%.2f%%) pk %dms | Load: %dms | %s | Sess: %d | Ch: %d",
+            st.luaMsPerSec, st.luaCpuPct, st.peakTickMs, st.lastLoadMs, ramTag, st.sessions, st.channels
+        )
+        local x = getPlayerScreenLeft(0) + getPlayerScreenWidth(0)/2
+        local y = getPlayerScreenTop(0) + getPlayerScreenHeight(0) - 90
+        getTextManager():DrawStringCentre(UIFont.Small, x+1, y+1, line, 0, 0, 0, 1)
+        getTextManager():DrawStringCentre(UIFont.Small, x, y, line, 0.95, 0.85, 0.45, 1)
+    end
+    if t0 then recordWork(getTimestampMs() - t0, getTimestampMs()) end
 end)

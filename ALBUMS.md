@@ -67,7 +67,7 @@ Choose your own unique **id** before sharing. Use 2–24 ASCII letters or digits
 node tools/album.mjs albums/Coast93/album.json albums/Coast93/music "$HOME/Zomboid/Workshop"
 ```
 
-Look for **~/Zomboid/Workshop/RMAlbumCoast93**. It contains workshop.txt, preview.png and Contents. Each song produces one CD and ten OGG files. For a first local test, copy only the generated mod.
+Look for **~/Zomboid/Workshop/RMAlbumCoast93**. It contains workshop.txt, preview.png and Contents. Each song produces one CD and five OGG files (`Clean`, `Radio` 16 kHz mono, `Tape` 24 kHz, `Stereo` 32 kHz and shared `Far` 16 kHz mono). Set `RM_PROFILE=full` if you want 48 kHz stereo for `Clean`/`Tape`/`Stereo`. For a first local test, copy only the generated mod.
 
 ```bash
 pack="$HOME/Zomboid/Workshop/RMAlbumCoast93"
@@ -150,7 +150,7 @@ Elige un **id** único antes de compartir el álbum. Usa de 2 a 24 letras ASCII 
 node tools/album.mjs albums/Coast93/album.json albums/Coast93/music "$HOME/Zomboid/Workshop"
 ```
 
-Busca **~/Zomboid/Workshop/RMAlbumCoast93**. Contiene workshop.txt, preview.png y Contents. Cada canción produce un CD y diez archivos OGG. Para la primera prueba local copia solo el mod generado.
+Busca **~/Zomboid/Workshop/RMAlbumCoast93**. Contiene workshop.txt, preview.png y Contents. Cada canción produce un CD y cinco archivos OGG (`Clean`, `Radio` 16 kHz mono, `Tape` 24 kHz, `Stereo` 32 kHz y `Far` compartido 16 kHz mono). Usa `RM_PROFILE=full` si quieres 48 kHz estéreo para `Clean`/`Tape`/`Stereo`. Para la primera prueba local copia solo el mod generado.
 
 ```bash
 pack="$HOME/Zomboid/Workshop/RMAlbumCoast93"

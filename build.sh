@@ -55,25 +55,37 @@ for f in "$library"/*.*; do
 ITEM
     ffmpeg -v error -xerror -y -i "$f" -map 0:a:0 -ar 48000 -ac 2 -f f32le "$work/raw"
     test -s "$work/raw"
-    for mode in Clean Radio RadioFar RadioCabin Tape TapeFar TapeCabin Stereo StereoFar StereoCabin; do
+    for mode in Clean Radio Tape Far Stereo; do
         sound=RM_${id}_$mode
         dir=$analog
         case "$mode" in
             Clean) dir=$base; cp "$work/raw" "$work/render" ;;
-            *Far) mv "$work/far" "$work/render" ;;
-            *Cabin) mv "$work/cabin" "$work/render" ;;
-            *) target/release/radio-magic "$mode" "$work/far" "$work/cabin" < "$work/raw" > "$work/render" ;;
+            Radio) target/release/radio-magic Radio < "$work/raw" > "$work/render" ;;
+            Tape) target/release/radio-magic Tape "$work/far" < "$work/raw" > "$work/render" ;;
+            Far) mv "$work/far" "$work/render" ;;
+            Stereo) target/release/radio-magic Stereo < "$work/raw" > "$work/render" ;;
         esac
         cmp <(wc -c < "$work/raw") <(wc -c < "$work/render")
-        # FMOD decodes a sample synchronously on first play. Ship PCM for the
-        # five demos. Identical L/R channels only need one stored channel.
-        rate=48000 channels=2
+        # Hybrid server-ready demos: 16 kHz mono WAV for Radio & shared Far (~1 ms open,
+        # 6.8 MiB RAM/3.5m track), rate-matched OGG for Clean/Tape/Stereo to keep mod <100 MiB.
         case "$mode" in
-            Radio*|*Far) rate=16000 channels=1 ;;
-            Tape*) rate=32000 ;;
-            Stereo*) rate=44100 ;;
+            Radio|Far)
+                ext=wav
+                ffmpeg -v error -f f32le -ar 48000 -ac 2 -i "$work/render" -ar 16000 -ac 1 -c:a pcm_s16le "$work/$dir/sound/$sound.wav"
+                ;;
+            Tape)
+                ext=ogg
+                ffmpeg -v error -f f32le -ar 48000 -ac 2 -i "$work/render" -ar 24000 -ac 2 -c:a libvorbis -q:a 3 "$work/$dir/sound/$sound.ogg"
+                ;;
+            Stereo)
+                ext=ogg
+                ffmpeg -v error -f f32le -ar 48000 -ac 2 -i "$work/render" -ar 32000 -ac 2 -c:a libvorbis -q:a 4 "$work/$dir/sound/$sound.ogg"
+                ;;
+            Clean)
+                ext=ogg
+                ffmpeg -v error -f f32le -ar 48000 -ac 2 -i "$work/render" -ar 44100 -ac 2 -c:a libvorbis -q:a 4 "$work/$dir/sound/$sound.ogg"
+                ;;
         esac
-        ffmpeg -v error -f f32le -ar 48000 -ac 2 -i "$work/render" -ar "$rate" -ac "$channels" -c:a pcm_s16le "$work/$dir/sound/$sound.wav"
         cat >> "$work/$dir/scripts/RMSounds${dir%%/*}.txt" <<SOUND
     sound $sound
     {
@@ -81,7 +93,7 @@ ITEM
         is3D = true,
         clip
         {
-            file = media/sound/$sound.wav,
+            file = media/sound/$sound.$ext,
             distanceMin = 8,
             distanceMax = 45,
         }
@@ -90,11 +102,12 @@ SOUND
     done
 done
 test ${#seen[@]} -gt 0
-node tools/durations.mjs "$work/$base" RMBase
 for file in "$items" "$tracks" "$names"/*/*.json "$work"/*/42/media/scripts/RMSounds*.txt; do echo '}' >> "$file"; done
 for dir in "$base" "$analog"; do
     mkdir -p "$out/$dir"
     rm -f "$out/$dir"/sound/RM_*.{ogg,wav}
     cp -R "$work/$dir/." "$out/$dir/"
 done
+node tools/durations.mjs "$out/$base" RMBase
+node tools/durations.mjs "$out/$analog" RMAnalog --bytes-only
 if [[ $out != mods ]]; then tools/sync-private.sh "$out"; fi

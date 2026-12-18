@@ -11,57 +11,24 @@ module Base
             distanceMax = 45,
         }
     }
-    sound RM_D01_RadioFar
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/RM_D01_RadioFar.wav,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound RM_D01_RadioCabin
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/RM_D01_RadioCabin.wav,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
     sound RM_D01_Tape
     {
         category = RadioMagic,
         is3D = true,
         clip
         {
-            file = media/sound/RM_D01_Tape.wav,
+            file = media/sound/RM_D01_Tape.ogg,
             distanceMin = 8,
             distanceMax = 45,
         }
     }
-    sound RM_D01_TapeFar
+    sound RM_D01_Far
     {
         category = RadioMagic,
         is3D = true,
         clip
         {
-            file = media/sound/RM_D01_TapeFar.wav,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound RM_D01_TapeCabin
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/RM_D01_TapeCabin.wav,
+            file = media/sound/RM_D01_Far.wav,
             distanceMin = 8,
             distanceMax = 45,
         }
@@ -72,29 +39,7 @@ module Base
         is3D = true,
         clip
         {
-            file = media/sound/RM_D01_Stereo.wav,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound RM_D01_StereoFar
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/RM_D01_StereoFar.wav,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound RM_D01_StereoCabin
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/RM_D01_StereoCabin.wav,
+            file = media/sound/RM_D01_Stereo.ogg,
             distanceMin = 8,
             distanceMax = 45,
         }
@@ -110,57 +55,24 @@ module Base
             distanceMax = 45,
         }
     }
-    sound RM_D02_RadioFar
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/RM_D02_RadioFar.wav,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound RM_D02_RadioCabin
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/RM_D02_RadioCabin.wav,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
     sound RM_D02_Tape
     {
         category = RadioMagic,
         is3D = true,
         clip
         {
-            file = media/sound/RM_D02_Tape.wav,
+            file = media/sound/RM_D02_Tape.ogg,
             distanceMin = 8,
             distanceMax = 45,
         }
     }
-    sound RM_D02_TapeFar
+    sound RM_D02_Far
     {
         category = RadioMagic,
         is3D = true,
         clip
         {
-            file = media/sound/RM_D02_TapeFar.wav,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound RM_D02_TapeCabin
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/RM_D02_TapeCabin.wav,
+            file = media/sound/RM_D02_Far.wav,
             distanceMin = 8,
             distanceMax = 45,
         }
@@ -171,29 +83,7 @@ module Base
         is3D = true,
         clip
         {
-            file = media/sound/RM_D02_Stereo.wav,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound RM_D02_StereoFar
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/RM_D02_StereoFar.wav,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound RM_D02_StereoCabin
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/RM_D02_StereoCabin.wav,
+            file = media/sound/RM_D02_Stereo.ogg,
             distanceMin = 8,
             distanceMax = 45,
         }
@@ -209,57 +99,24 @@ module Base
             distanceMax = 45,
         }
     }
-    sound RM_D03_RadioFar
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/RM_D03_RadioFar.wav,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound RM_D03_RadioCabin
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/RM_D03_RadioCabin.wav,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
     sound RM_D03_Tape
     {
         category = RadioMagic,
         is3D = true,
         clip
         {
-            file = media/sound/RM_D03_Tape.wav,
+            file = media/sound/RM_D03_Tape.ogg,
             distanceMin = 8,
             distanceMax = 45,
         }
     }
-    sound RM_D03_TapeFar
+    sound RM_D03_Far
     {
         category = RadioMagic,
         is3D = true,
         clip
         {
-            file = media/sound/RM_D03_TapeFar.wav,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound RM_D03_TapeCabin
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/RM_D03_TapeCabin.wav,
+            file = media/sound/RM_D03_Far.wav,
             distanceMin = 8,
             distanceMax = 45,
         }
@@ -270,29 +127,7 @@ module Base
         is3D = true,
         clip
         {
-            file = media/sound/RM_D03_Stereo.wav,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound RM_D03_StereoFar
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/RM_D03_StereoFar.wav,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound RM_D03_StereoCabin
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/RM_D03_StereoCabin.wav,
+            file = media/sound/RM_D03_Stereo.ogg,
             distanceMin = 8,
             distanceMax = 45,
         }
@@ -308,57 +143,24 @@ module Base
             distanceMax = 45,
         }
     }
-    sound RM_D04_RadioFar
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/RM_D04_RadioFar.wav,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound RM_D04_RadioCabin
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/RM_D04_RadioCabin.wav,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
     sound RM_D04_Tape
     {
         category = RadioMagic,
         is3D = true,
         clip
         {
-            file = media/sound/RM_D04_Tape.wav,
+            file = media/sound/RM_D04_Tape.ogg,
             distanceMin = 8,
             distanceMax = 45,
         }
     }
-    sound RM_D04_TapeFar
+    sound RM_D04_Far
     {
         category = RadioMagic,
         is3D = true,
         clip
         {
-            file = media/sound/RM_D04_TapeFar.wav,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound RM_D04_TapeCabin
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/RM_D04_TapeCabin.wav,
+            file = media/sound/RM_D04_Far.wav,
             distanceMin = 8,
             distanceMax = 45,
         }
@@ -369,29 +171,7 @@ module Base
         is3D = true,
         clip
         {
-            file = media/sound/RM_D04_Stereo.wav,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound RM_D04_StereoFar
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/RM_D04_StereoFar.wav,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound RM_D04_StereoCabin
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/RM_D04_StereoCabin.wav,
+            file = media/sound/RM_D04_Stereo.ogg,
             distanceMin = 8,
             distanceMax = 45,
         }
@@ -407,57 +187,24 @@ module Base
             distanceMax = 45,
         }
     }
-    sound RM_D05_RadioFar
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/RM_D05_RadioFar.wav,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound RM_D05_RadioCabin
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/RM_D05_RadioCabin.wav,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
     sound RM_D05_Tape
     {
         category = RadioMagic,
         is3D = true,
         clip
         {
-            file = media/sound/RM_D05_Tape.wav,
+            file = media/sound/RM_D05_Tape.ogg,
             distanceMin = 8,
             distanceMax = 45,
         }
     }
-    sound RM_D05_TapeFar
+    sound RM_D05_Far
     {
         category = RadioMagic,
         is3D = true,
         clip
         {
-            file = media/sound/RM_D05_TapeFar.wav,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound RM_D05_TapeCabin
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/RM_D05_TapeCabin.wav,
+            file = media/sound/RM_D05_Far.wav,
             distanceMin = 8,
             distanceMax = 45,
         }
@@ -468,29 +215,7 @@ module Base
         is3D = true,
         clip
         {
-            file = media/sound/RM_D05_Stereo.wav,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound RM_D05_StereoFar
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/RM_D05_StereoFar.wav,
-            distanceMin = 8,
-            distanceMax = 45,
-        }
-    }
-    sound RM_D05_StereoCabin
-    {
-        category = RadioMagic,
-        is3D = true,
-        clip
-        {
-            file = media/sound/RM_D05_StereoCabin.wav,
+            file = media/sound/RM_D05_Stereo.ogg,
             distanceMin = 8,
             distanceMax = 45,
         }

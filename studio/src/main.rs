@@ -1393,9 +1393,9 @@ impl StudioView {
                                     .text_size(px(11.5))
                                     .text_color(p.text_secondary)
                                     .child(if compact {
-                                        "16-48 kHz · Mono far layers. Verify playback in FMOD."
+                                        "5 layers/track · Radio & Far 16 kHz mono, Tape 24 kHz, Stereo 32 kHz."
                                     } else {
-                                        "48 kHz stereo · Maximum fidelity, larger disk footprint."
+                                        "5 layers/track · 48 kHz stereo music, 16 kHz mono Radio & Far."
                                     }),
                             )
                             .child(
@@ -1502,7 +1502,7 @@ impl StudioView {
     }
 
     fn render_footer(&self, p: Palette, _cx: &mut Context<Self>) -> impl IntoElement {
-        let total_layers = (self.album.tracks.len() * 10).max(1) as f32;
+        let total_layers = (self.album.tracks.len() * 5).max(1) as f32;
         let progress = (self.export_done as f32 / total_layers).clamp(0.0, 1.0);
         let dest = self.dest.clone();
 
